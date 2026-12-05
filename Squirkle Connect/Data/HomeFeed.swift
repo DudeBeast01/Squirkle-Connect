@@ -36,6 +36,8 @@ struct HomeShelf: Identifiable {
     let id = UUID()
     let title: String
     let items: [HomeItem]
+    /// Shown as a compact two column grid instead of a sideways row
+    var isGrid: Bool = false
 }
 
 /// Apple Music home content, requested through the paired Cider so it uses that account
@@ -79,11 +81,22 @@ enum HomeFeed {
         }
 
         // Ask for every row at once, then add them in a fixed order
+        async let songs = resources("/v1/me/recent/played/tracks?limit=30")
         async let recent = resources("/v1/me/recent/played?limit=10")
         async let station = resources("/v1/catalog/\(storefront)/stations?filter[identity]=personal&limit=10")
         async let radio = resources("/v1/catalog/\(storefront)/stations?filter[featured]=apple-music-live-radio&limit=10")
         async let rotation = resources("/v1/me/history/heavy-rotation?limit=10")
         async let recommendations = resources("/v1/me/recommendations?limit=10")
+
+        // The last six different songs, for the grid at the top
+        var songIDs: Set<String> = []
+        let recentSongs = await songs
+            .compactMap { HomeItem(json: $0) }
+            .filter { songIDs.insert($0.id).inserted }
+            .prefix(6)
+        if !recentSongs.isEmpty {
+            shelves.append(HomeShelf(title: "Recently Played Songs", items: Array(recentSongs), isGrid: true))
+        }
 
         add("Recently Played", await recent)
         add("Your Station", await station)

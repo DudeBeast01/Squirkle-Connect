@@ -40,13 +40,19 @@ struct HomeFeedView: View {
 
             ForEach(shelves) { shelf in
                 Section {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        LazyHStack(alignment: .top, spacing: 12) {
-                            ForEach(shelf.items) { item in
-                                tile(item)
+                    Group {
+                        if shelf.isGrid {
+                            songGrid(shelf.items)
+                        } else {
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                LazyHStack(alignment: .top, spacing: 12) {
+                                    ForEach(shelf.items) { item in
+                                        tile(item)
+                                    }
+                                }
+                                .padding(.horizontal)
                             }
                         }
-                        .padding(.horizontal)
                     }
                     .listRowInsets(EdgeInsets())
                     .listRowBackground(Color.clear)
@@ -79,6 +85,40 @@ struct HomeFeedView: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
+            }
+        }
+    }
+
+    private func songGrid(_ songs: [HomeItem]) -> some View {
+        LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible())], spacing: 8) {
+            ForEach(songs) { song in
+                Button {
+                    Task { await play(song) }
+                } label: {
+                    HStack(spacing: 8) {
+                        AsyncImage(url: song.artworkURL) { image in
+                            image.resizable().scaledToFill()
+                        } placeholder: {
+                            Color.secondary.opacity(0.2)
+                        }
+                        .frame(width: 48, height: 48)
+
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(song.title)
+                                .font(.footnote.weight(.semibold))
+                            Text(song.subtitle)
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                        }
+                        .lineLimit(1)
+
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.trailing, 6)
+                    .background(Color(uiColor: .secondarySystemGroupedBackground))
+                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                }
+                .buttonStyle(.plain)
             }
         }
     }

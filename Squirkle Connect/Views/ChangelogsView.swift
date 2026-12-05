@@ -288,6 +288,7 @@ extension Changelog {
             .setChanges(additions: [
                 "A Home screen, which the app now opens to, with Recently Played, your station, radio, Heavy Rotation and recommendations played through Cider",
                 "Library, Home, Radio and Search tabs",
+                "A grid of your recently played songs at the top of Home",
                 "Search Apple Music for songs, albums, artists and playlists, with recent searches",
                 "Songs and Artists in the Library, including an artist's albums",
                 "Apple's own Now Playing player on the Lock Screen and Dynamic Island.",
