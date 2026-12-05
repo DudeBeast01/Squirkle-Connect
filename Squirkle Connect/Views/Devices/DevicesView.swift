@@ -1,6 +1,7 @@
 // Made by Lumaa
 
 import SwiftUI
+import WidgetKit
 
 struct DevicesView: View {
     @Environment(\.dismiss) private var dismiss: DismissAction
@@ -8,7 +9,8 @@ struct DevicesView: View {
     @AppStorage("refreshInterval") private var refreshInterval: Double = 10.0
 
     @State private var isRefreshing: Bool = false
-    @State private var viewingDevice: Device? = nil
+    /// The computer the whole app plays to, shared with Home
+    @AppStorage("homeDeviceID") private var selectedDeviceID: String = ""
 
     @State private var scannedCode: String?
     @State private var isShowingScanner = false
@@ -29,16 +31,35 @@ struct DevicesView: View {
         deviceManager.devices
     }
 
+    private var selectedID: UUID? {
+        (devices.first { $0.id.uuidString == selectedDeviceID } ?? devices.first)?.id
+    }
+
+    private func select(_ device: Device) {
+        selectedDeviceID = device.id.uuidString
+        UserDefaults.standard.set(selectedDeviceID, forKey: SystemNowPlaying.deviceKey)
+        // Widgets without their own choice follow the app
+        UserDefaults.main.set(selectedDeviceID, forKey: "widgetDeviceID")
+        WidgetCenter.shared.reloadAllTimelines()
+    }
+
     var body: some View {
         List {
             if devices.count > 0 {
                 ForEach(devices) { device in
                     Button {
-                        self.viewingDevice = device
+                        select(device)
                     } label: {
-                        DeviceRowView(device: device, hasCurrentMusic: currentMusicService.currentTrack?.hasValidData == true)
+                        HStack(spacing: 12) {
+                            Image(systemName: device.id == selectedID ? "checkmark.circle.fill" : "circle")
+                                .font(.title3)
+                                .foregroundStyle(device.id == selectedID ? Color.cider : Color.secondary)
+                            DeviceRowView(device: device, hasCurrentMusic: currentMusicService.currentTrack?.hasValidData == true)
+                        }
+                        .contentShape(Rectangle())
                     }
                     .tint(Color.primary)
+                    .accessibilityAddTraits(device.id == selectedID ? .isSelected : [])
                     .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                         Button(role: .destructive) {
                             DeviceManager.shared.remove(device)
@@ -74,6 +95,7 @@ struct DevicesView: View {
             }
         }
         .listStyle(.insetGrouped)
+        .sensoryFeedback(.selection, trigger: selectedDeviceID)
         .task {
             await self.refreshDevices()
         }
@@ -107,10 +129,6 @@ struct DevicesView: View {
             }
         }
         .navigationBarTitleDisplayMode(.inline)
-        .navigationDestination(item: $viewingDevice) { device in
-            MusicPlayerView(device: device)
-                .tint(Color.cider)
-        }
         .sheet(isPresented: $isShowingGuide) {
             ConnectionGuideView()
         }

@@ -104,7 +104,8 @@ struct ContentView: View {
               url.host == "play",
               let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
               let href = components.queryItems?.first(where: { $0.name == "href" })?.value,
-              let device = DeviceManager.shared.devices.first else { return }
+              let device = DeviceManager.shared.devices.first(where: { $0.id.uuidString == UserDefaults.standard.string(forKey: "homeDeviceID") })
+                  ?? DeviceManager.shared.devices.first else { return }
 
         Task {
             let path = device.useV2 ? "playback/play-href" : "playback/play-item-href"

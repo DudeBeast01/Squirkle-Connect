@@ -9,6 +9,7 @@ struct HomeView: View {
 
     @AppStorage("refreshInterval") private var refreshInterval: Double = 10.0
 
+    /// Chosen in the device list
     @AppStorage("homeDeviceID") private var homeDeviceID: String = ""
 
     /// The device Home's music comes from and plays on
@@ -121,6 +122,7 @@ struct HomeView: View {
     private func tabStack<Content: View>(_ device: Device, title: String, @ViewBuilder content: () -> Content) -> some View {
         NavigationStack {
             content()
+                .id(device.id)
                 .navigationTitle(title)
                 .toolbar {
                     ToolbarItem(placement: .topBarLeading) {
@@ -160,17 +162,6 @@ struct HomeView: View {
     @ViewBuilder
     private func homeTab(_ device: Device) -> some View {
         List {
-            if deviceManager.devices.count > 1 {
-                Picker("Play on", selection: Binding(
-                    get: { device.id.uuidString },
-                    set: { homeDeviceID = $0 }
-                )) {
-                    ForEach(deviceManager.devices) { device in
-                        Text(device.friendlyName).tag(device.id.uuidString)
-                    }
-                }
-            }
-
             // A new identity per device, so one PC's music never shows for another
             HomeFeedView(device: device, reloadToken: feedReloadToken) {
                 viewingDevice = device

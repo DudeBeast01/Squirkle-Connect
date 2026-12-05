@@ -308,6 +308,7 @@ extension Changelog {
             ], modifications: [
                 "The Squirkle card Live Activity is now a media player with artwork, progress, previous, play/pause and next",
                 "Manage Devices is now a button in the top corner instead of the first screen",
+                "The device list is where you pick the one computer the app plays to",
                 "The Library loads more as you scroll",
                 "The New Device Found prompt is now Add new device?",
                 "Home rows load at the same time, artwork is cached and there is less background work",
