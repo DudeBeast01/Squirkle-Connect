@@ -25,6 +25,7 @@ struct HomeView: View {
     enum HomeTab: String, Hashable {
         case library
         case home
+        case radio
         case search
     }
 
@@ -75,6 +76,16 @@ struct HomeView: View {
             Tab("Home", systemImage: "house", value: HomeTab.home) {
                 tabStack(device, title: greeting) {
                     homeTab(device)
+                }
+            }
+
+            Tab("Radio", systemImage: "dot.radiowaves.left.and.right", value: HomeTab.radio) {
+                tabStack(device, title: "Radio") {
+                    // A new identity per device, so one PC's stations never show for another
+                    RadioView(device: device) {
+                        viewingDevice = device
+                    }
+                    .id(device.id)
                 }
             }
 

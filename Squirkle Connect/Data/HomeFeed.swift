@@ -17,7 +17,10 @@ struct HomeItem: Identifiable {
         self.id = id
         self.href = href
         self.title = title
-        self.subtitle = attributes["artistName"] as? String ?? attributes["curatorName"] as? String ?? ""
+        self.subtitle = attributes["artistName"] as? String
+            ?? attributes["curatorName"] as? String
+            ?? (attributes["editorialNotes"] as? [String: Any])?["short"] as? String
+            ?? ""
 
         let template = (attributes["artwork"] as? [String: Any])?["url"] as? String
         self.artworkURL = template.flatMap {

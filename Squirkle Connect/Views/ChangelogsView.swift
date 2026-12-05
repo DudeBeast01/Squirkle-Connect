@@ -287,7 +287,7 @@ extension Changelog {
         temp = temp
             .setChanges(additions: [
                 "A Home screen, which the app now opens to, with Recently Played, your station, radio, Heavy Rotation and recommendations played through Cider",
-                "Library, Home and Search tabs",
+                "Library, Home, Radio and Search tabs",
                 "Search Apple Music for songs, albums, artists and playlists, with recent searches",
                 "Songs and Artists in the Library, including an artist's albums",
                 "Apple's own Now Playing player on the Lock Screen and Dynamic Island.",
@@ -302,7 +302,7 @@ extension Changelog {
                 "The new device prompt shows the computer's operating system icon",
                 "All new Squirkle Connect name, logo and app icon",
 				"Widgets have been added",
-				"Apple Music Radio has been added",
+				"A Radio tab with Apple Music live radio and genre stations, played through Cider",
 				"Version numbers now go by year, 27.x, 28.x, etc"
             ], modifications: [
                 "The Squirkle card Live Activity is now a media player with artwork, progress, previous, play/pause and next",
