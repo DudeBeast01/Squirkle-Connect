@@ -1,0 +1,12 @@
+project:
+    id: 720cd0f0-b5c1-4162-b169-e99328f896db
+session:
+    idle_timeout_seconds: 1800
+build:
+    framework: ios
+    profiles:
+        development:
+            ios:
+                build_commands:
+                    - xcodebuild -project 'Squirkle Connect.xcodeproj' -scheme 'Squirkle Connect' -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' ARCHS=arm64 -derivedDataPath build
+                output_path: build/Build/Products/Debug-iphonesimulator/*.app
