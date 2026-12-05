@@ -22,6 +22,11 @@ struct HomeView: View {
     @State private var feedReloadToken: Int = 0
     @State private var selectedTab: HomeTab = .home
     @StateObject private var miniPlayer = MiniPlayerModel()
+    /// Read once, so it stays what was playing the last time the app was used
+    @State private var lastSession: LastPlayed? = LastPlayed.load()
+    @State private var volumeDevice: Device? = nil
+    @AppStorage("showLyricsPanel") private var showLyricsPanel: Bool = false
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
     enum HomeTab: String, Hashable {
         case library
@@ -44,7 +49,18 @@ struct HomeView: View {
     var body: some View {
         Group {
             if let homeDevice {
-                tabs(homeDevice)
+                HStack(spacing: 0) {
+                    tabs(homeDevice)
+
+                    if UserDevice.shared.isPad && sizeClass == .regular && showLyricsPanel {
+                        LyricsPanel(device: homeDevice)
+                            .id(homeDevice.id)
+                            .frame(width: 360)
+                    }
+                }
+                .sheet(item: $volumeDevice) { device in
+                    VolumeSheet(device: device)
+                }
             } else {
                 emptyDevicesStack
             }
@@ -100,6 +116,8 @@ struct HomeView: View {
         .tabViewBottomAccessory {
             MiniPlayerView(device: device, model: miniPlayer) {
                 viewingDevice = device
+            } onVolume: {
+                volumeDevice = device
             }
         }
         .task(id: device.id) {
@@ -132,6 +150,15 @@ struct HomeView: View {
                             Image(systemName: "gear")
                         }
                     }
+                    if UserDevice.shared.isPad && sizeClass == .regular {
+                        ToolbarItem(placement: .topBarTrailing) {
+                            Button {
+                                withAnimation { showLyricsPanel.toggle() }
+                            } label: {
+                                Label("Lyrics", systemImage: showLyricsPanel ? "quote.bubble.fill" : "quote.bubble")
+                            }
+                        }
+                    }
                     ToolbarItem(placement: .topBarTrailing) {
                         NavigationLink {
                             DevicesView()
@@ -162,6 +189,10 @@ struct HomeView: View {
     @ViewBuilder
     private func homeTab(_ device: Device) -> some View {
         List {
+            if let lastSession, device.isActive, miniPlayer.track?.title != lastSession.title {
+                jumpBackIn(lastSession, device)
+            }
+
             // A new identity per device, so one PC's music never shows for another
             HomeFeedView(device: device, reloadToken: feedReloadToken) {
                 viewingDevice = device
@@ -171,6 +202,40 @@ struct HomeView: View {
         .listStyle(.insetGrouped)
         .refreshable {
             await refreshHome()
+        }
+    }
+
+    private func jumpBackIn(_ song: LastPlayed, _ device: Device) -> some View {
+        Section("Jump Back In") {
+            Button {
+                Task {
+                    if await song.play(on: device) {
+                        lastSession = nil
+                        viewingDevice = device
+                    }
+                }
+            } label: {
+                HStack(spacing: 12) {
+                    AsyncImage(url: song.artworkURL) { image in
+                        image.resizable().scaledToFill()
+                    } placeholder: {
+                        Color.secondary.opacity(0.2)
+                    }
+                    .frame(width: 64, height: 64)
+                    .clipShape(RoundedRectangle(cornerRadius: 8))
+
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(song.title).font(.headline)
+                        Text(song.artist).font(.subheadline).foregroundStyle(.secondary)
+                    }
+                    .lineLimit(1)
+
+                    Spacer()
+
+                    Image(systemName: "play.fill")
+                }
+            }
+            .tint(.primary)
         }
     }
 

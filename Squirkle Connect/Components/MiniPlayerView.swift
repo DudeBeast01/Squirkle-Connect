@@ -46,7 +46,12 @@ final class MiniPlayerModel: ObservableObject {
         guard deviceID == device.id, !Task.isCancelled else { return }
 
         // Only publish real changes, so the bar isn't redrawn for nothing
-        if track != newTrack { track = newTrack }
+        if track != newTrack {
+            track = newTrack
+            if let newTrack, !newTrack.songID.isEmpty {
+                LastPlayed(songID: newTrack.songID, title: newTrack.title, artist: newTrack.artist, artworkURL: newTrack.artworkURL).save()
+            }
+        }
         if isPlaying != playing { isPlaying = playing }
     }
 
@@ -61,6 +66,20 @@ final class MiniPlayerModel: ObservableObject {
         _ = try? await device.sendRequest(endpoint: path, method: "POST")
         try? await Task.sleep(for: .milliseconds(300))
         await refresh(device)
+    }
+
+    func toggleFavourite(_ device: Device) async {
+        guard var current = track else { return }
+        current.isFavourite.toggle()
+        track = current
+
+        let path = device.useV2 ? "library/now-playing/rating" : "playback/set-rating"
+        do {
+            _ = try await device.sendRequest(endpoint: path, method: device.useV2 ? "PUT" : "POST", body: ["rating": current.isFavourite ? 1 : 0])
+        } catch {
+            // Put the heart back if Cider refused
+            if track?.id == current.id { track?.isFavourite.toggle() }
+        }
     }
 
     func previous(_ device: Device) async {
@@ -91,14 +110,17 @@ struct MiniPlayerView: View {
     @ObservedObject var model: MiniPlayerModel
     /// Called when the bar is tapped
     let onOpen: () -> Void
+    /// Called when the song is held
+    let onVolume: () -> Void
 
+    @State private var holds: Int = 0
     @State private var swipes: Int = 0
 
     private var isInline: Bool { placement == .inline }
 
     var body: some View {
         HStack(spacing: isInline ? 8 : 12) {
-            Button(action: onOpen) {
+            HStack(spacing: 0) {
                 HStack(spacing: isInline ? 8 : 12) {
                     artwork
 
@@ -117,7 +139,16 @@ struct MiniPlayerView: View {
                 }
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .onTapGesture(perform: onOpen)
+            .onLongPressGesture {
+                holds += 1
+                onVolume()
+            }
+            .sensoryFeedback(.impact, trigger: holds)
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { onOpen() }
+            .accessibilityAction(named: "Volume") { onVolume() }
             // Swipe the song left for the next one, right for the previous one
             .highPriorityGesture(
                 DragGesture(minimumDistance: 30).onEnded { value in
@@ -136,6 +167,20 @@ struct MiniPlayerView: View {
             .sensoryFeedback(.impact(weight: .light), trigger: swipes)
             .accessibilityHint("Opens the player")
             .accessibilityAction(named: "Previous track") { Task { await model.previous(device) } }
+
+            if !isInline, let track = model.track {
+                Button {
+                    Task { await model.toggleFavourite(device) }
+                } label: {
+                    Image(systemName: track.isFavourite ? "heart.fill" : "heart")
+                        .foregroundStyle(track.isFavourite ? Color.pink : Color.primary)
+                        .contentTransition(.symbolEffect(.replace))
+                        .frame(width: 34, height: 34)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(track.isFavourite ? "Remove Favourite" : "Favourite")
+                .disabled(!device.isActive)
+            }
 
             Button {
                 Task { await model.togglePlay(device) }
@@ -189,6 +234,8 @@ struct MiniTrack: Equatable {
     let title: String
     let artist: String
     let artworkURL: URL?
+    let songID: String
+    var isFavourite: Bool
 
     init?(info: [String: Any]) {
         guard let title = info["name"] as? String, !title.isEmpty else { return nil }
@@ -196,6 +243,8 @@ struct MiniTrack: Equatable {
         let playParams = info["playParams"] as? [String: Any]
         self.id = playParams?["id"] as? String ?? title
         self.title = title
+        self.songID = playParams?["catalogId"] as? String ?? playParams?["id"] as? String ?? ""
+        self.isFavourite = (info["inFavorites"] as? NSNumber)?.boolValue ?? false
         self.artist = info["artistName"] as? String ?? ""
 
         if let artwork = info["artwork"] as? [String: Any],

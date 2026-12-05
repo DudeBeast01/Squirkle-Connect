@@ -13,6 +13,8 @@ struct SettingsView: View {
     @AppStorage(LockScreenStyle.enabledKey) private var liveActivities: Bool = true
     @AppStorage(LockScreenStyle.styleKey) private var lockScreenStyle: String = LockScreenStyle.system.rawValue
 
+    @AppStorage(VolumeButtons.enabledKey) private var volumeButtons: Bool = false
+
     // devices
     @AppStorage("deviceDetails") private var deviceDetails: Bool = false
     @AppStorage("refreshInterval") private var refreshInterval: Double = 10.0
@@ -50,6 +52,15 @@ struct SettingsView: View {
                 }
                 .onChange(of: liveActivities) { _, _ in SystemNowPlaying.shared.resume() }
                 .onChange(of: lockScreenStyle) { _, _ in SystemNowPlaying.shared.resume() }
+
+                Section {
+                    Toggle("Volume Buttons Control Cider", isOn: $volumeButtons)
+                        .onChange(of: volumeButtons) { _, _ in VolumeButtons.shared.update() }
+                } header: {
+                    Text("Controls")
+                } footer: {
+                    Text("While Squirkle Connect is open, the volume buttons change Cider's volume instead of this device's.")
+                }
 
                 Section(header: Text("Advanced")) {
                     Toggle("Always-on Immersive", isOn: $alwaysOn)

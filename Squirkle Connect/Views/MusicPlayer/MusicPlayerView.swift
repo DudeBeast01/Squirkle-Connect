@@ -1278,7 +1278,7 @@ struct MusicPlayerView: View {
         debugLog("Toggling like status to: \(newRating)")
         do {
 			let path: String = device.useV2 ? "library/now-playing/rating" : "playback/set-rating"
-            _ = try await sendRequest(endpoint: path, method: "POST", body: ["rating": newRating])
+            _ = try await sendRequest(endpoint: path, method: device.useV2 ? "PUT" : "POST", body: ["rating": newRating])
             isLiked.toggle()
 
             withAnimation {

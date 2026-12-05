@@ -51,7 +51,7 @@ final class SystemNowPlaying {
     private var silence: AVAudioPlayer?
     private var artwork: (url: URL, item: MPMediaItemArtwork)?
     private var commandsAdded = false
-    private var isShowing = false
+    private(set) var isShowing = false
     /// Set when another app took the audio. Cleared when Squirkle is opened again.
     private var gaveWay = false
     private var misses = 0
@@ -97,6 +97,7 @@ final class SystemNowPlaying {
         MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
         setCommands(enabled: false)
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        VolumeButtons.shared.activateSession()
     }
 
     private func refresh() async {
