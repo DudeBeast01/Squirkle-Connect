@@ -119,6 +119,7 @@ struct HomeFeedView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 8))
                 }
                 .buttonStyle(.plain)
+                .modifier(MusicMenu(device: device, type: song.type, id: song.id, shareURL: song.shareURL))
             }
         }
     }
@@ -147,6 +148,7 @@ struct HomeFeedView: View {
             .frame(width: 140, alignment: .leading)
         }
         .buttonStyle(.plain)
+        .modifier(MusicMenu(device: device, type: item.type, id: item.id, shareURL: item.shareURL))
     }
 
     @MainActor

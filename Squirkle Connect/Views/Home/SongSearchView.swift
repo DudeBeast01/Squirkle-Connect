@@ -92,6 +92,7 @@ struct SongSearchView: View {
                             row(result)
                         }
                         .tint(.primary)
+                        .modifier(MusicMenu(device: device, type: result.kind.rawValue, id: result.catalogID, shareURL: result.shareURL))
                     }
                 }
             }
@@ -241,6 +242,8 @@ struct SearchResult: Identifiable {
     let title: String
     let subtitle: String
     let artworkURL: URL?
+    let catalogID: String
+    let shareURL: URL?
 
     init?(json: [String: Any], kind: SearchKind) {
         guard let id = json["id"] as? String,
@@ -249,6 +252,8 @@ struct SearchResult: Identifiable {
 
         self.id = "\(kind.rawValue)-\(id)"
         self.kind = kind
+        self.catalogID = id
+        self.shareURL = (attributes["url"] as? String).flatMap { URL(string: $0) }
         self.href = json["href"] as? String
         self.title = title
         self.subtitle = attributes["artistName"] as? String

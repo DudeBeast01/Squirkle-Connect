@@ -63,12 +63,20 @@ final class MiniPlayerModel: ObservableObject {
         await refresh(device)
     }
 
+    func previous(_ device: Device) async {
+        await skip(device, "playback/previous")
+    }
+
     func next(_ device: Device) async {
+        await skip(device, "playback/next")
+    }
+
+    private func skip(_ device: Device, _ path: String) async {
         guard !isBusy else { return }
         isBusy = true
         defer { isBusy = false }
 
-        _ = try? await device.sendRequest(endpoint: "playback/next", method: "POST")
+        _ = try? await device.sendRequest(endpoint: path, method: "POST")
         try? await Task.sleep(for: .milliseconds(300))
         await refresh(device)
     }
@@ -83,6 +91,8 @@ struct MiniPlayerView: View {
     @ObservedObject var model: MiniPlayerModel
     /// Called when the bar is tapped
     let onOpen: () -> Void
+
+    @State private var swipes: Int = 0
 
     private var isInline: Bool { placement == .inline }
 
@@ -108,7 +118,24 @@ struct MiniPlayerView: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            // Swipe the song left for the next one, right for the previous one
+            .highPriorityGesture(
+                DragGesture(minimumDistance: 30).onEnded { value in
+                    let x = value.translation.width
+                    guard device.isActive, abs(x) > abs(value.translation.height) else { return }
+                    swipes += 1
+                    Task {
+                        if x < 0 {
+                            await model.next(device)
+                        } else {
+                            await model.previous(device)
+                        }
+                    }
+                }
+            )
+            .sensoryFeedback(.impact(weight: .light), trigger: swipes)
             .accessibilityHint("Opens the player")
+            .accessibilityAction(named: "Previous track") { Task { await model.previous(device) } }
 
             Button {
                 Task { await model.togglePlay(device) }

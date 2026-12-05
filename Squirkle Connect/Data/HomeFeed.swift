@@ -7,6 +7,8 @@ struct HomeItem: Identifiable {
     let title: String
     let subtitle: String
     let artworkURL: URL?
+    let type: String
+    let shareURL: URL?
 
     init?(json: [String: Any]) {
         guard let id = json["id"] as? String,
@@ -16,6 +18,8 @@ struct HomeItem: Identifiable {
 
         self.id = id
         self.href = href
+        self.type = json["type"] as? String ?? ""
+        self.shareURL = (attributes["url"] as? String).flatMap { URL(string: $0) }
         self.title = title
         self.subtitle = attributes["artistName"] as? String
             ?? attributes["curatorName"] as? String

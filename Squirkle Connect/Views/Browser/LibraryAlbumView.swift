@@ -310,7 +310,7 @@ extension LibraryAlbumView {
     func playLater(from playingTrack: LibraryTrack)  {
         Task {
             do {
-				let path: String = device.useV2 ? "playback/add-later" : "playback/play-later"
+				let path: String = device.useV2 ? "queue/add-later" : "playback/play-later"
 				let _ = try await device.sendRequest(endpoint: path, method: "POST", body: ["id": playingTrack.id, "type": "song"])
             } catch {
                 print("Error playing next: \(error)")
@@ -321,7 +321,7 @@ extension LibraryAlbumView {
     func playNext(from playingTrack: LibraryTrack)  {
         Task {
             do {
-				let path: String = device.useV2 ? "playback/add-next" : "playback/play-next"
+				let path: String = device.useV2 ? "queue/add-next" : "playback/play-next"
                 let _ = try await device.sendRequest(endpoint: path, method: "POST", body: ["id": playingTrack.id, "type": "song"])
             } catch {
                 print("Error playing next: \(error)")

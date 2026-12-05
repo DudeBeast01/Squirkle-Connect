@@ -103,6 +103,7 @@ struct RadioView: View {
             .frame(width: side, alignment: .leading)
         }
         .buttonStyle(.plain)
+        .modifier(MusicMenu(device: device, type: station.type, id: station.id, shareURL: station.shareURL))
     }
 
     @MainActor
