@@ -127,6 +127,10 @@ struct MusicPlayerView: View {
         playerBody
             .onAppear { UserDefaults.standard.set(device.id.uuidString, forKey: SystemNowPlaying.deviceKey) }
             .onChange(of: currentTrack?.id) { _, _ in scheduleLiveActivityUpdate() }
+            .onChange(of: currentTrack?.id) { _, _ in
+                guard let currentTrack, !currentTrack.catalogId.isEmpty else { return }
+                LastPlayed(songID: currentTrack.catalogId, title: currentTrack.title, artist: currentTrack.artist, artworkURL: URL(string: currentTrack.artwork)).save()
+            }
             .onChange(of: isPlaying) { _, _ in scheduleLiveActivityUpdate() }
             .onChange(of: duration) { _, _ in scheduleLiveActivityUpdate() }
             .onChange(of: currentTime) { old, new in
@@ -571,6 +575,10 @@ struct MusicPlayerView: View {
             Menu {
                 Button("Off") {
                     startSleepTimer(minutes: 0)
+                }
+
+                Button("End of this song") {
+                    stopAfterCurrentSong()
                 }
 
                 ForEach([15, 30, 45, 60], id: \.self) { minutes in
@@ -1203,6 +1211,30 @@ struct MusicPlayerView: View {
             // Revert the UI change if the server request failed
             isPlaying.toggle()
             handleError(error)
+        }
+    }
+
+    /// Pauses Cider as the current song finishes
+    @MainActor
+    private func stopAfterCurrentSong() {
+        startSleepTimer(minutes: 0) // cancels any other timer
+        guard let songID = currentTrack?.id else { return }
+
+        // Only used to show the timer as on
+        sleepTimerEnd = Date().addingTimeInterval(max(duration - currentTime, 0))
+        sleepTimer = Task {
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(500))
+                if currentTrack?.id != songID || (duration > 0 && currentTime >= duration - 1.5) { break }
+            }
+            guard !Task.isCancelled else { return }
+
+            if isPlaying {
+                await togglePlayPause()
+            }
+
+            sleepTimerEnd = nil
+            sleepTimer = nil
         }
     }
 

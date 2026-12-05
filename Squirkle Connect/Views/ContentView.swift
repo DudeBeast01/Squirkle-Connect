@@ -97,19 +97,36 @@ struct ContentView: View {
         }
     }
 
-    /// Handles `squirkle://play?href=...` links from Shortcuts, the share sheet
-    /// or other apps, playing them on the first paired Cider.
+    /// Handles links from Shortcuts, NFC tags or other apps, on the picked computer:
+    /// `squirkle://play?href=...`, `squirkle://toggle`, `squirkle://next` and `squirkle://previous`
     private func handle(_ url: URL) {
+        let devices = DeviceManager.shared.devices
+        let picked = UserDefaults.standard.string(forKey: "homeDeviceID")
         guard url.scheme?.lowercased() == "squirkle",
-              url.host == "play",
-              let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
-              let href = components.queryItems?.first(where: { $0.name == "href" })?.value,
-              let device = DeviceManager.shared.devices.first(where: { $0.id.uuidString == UserDefaults.standard.string(forKey: "homeDeviceID") })
-                  ?? DeviceManager.shared.devices.first else { return }
+              let command = url.host?.lowercased(),
+              let device = devices.first(where: { $0.id.uuidString == picked }) ?? devices.first else { return }
+
+        let path: String
+        var body: [String: Any]? = nil
+
+        switch command {
+            case "play":
+                guard let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
+                      let href = components.queryItems?.first(where: { $0.name == "href" })?.value else { return }
+                path = device.useV2 ? "playback/play-href" : "playback/play-item-href"
+                body = ["href": href]
+            case "toggle":
+                path = device.useV2 ? "playback/toggle" : "playback/playpause"
+            case "next":
+                path = "playback/next"
+            case "previous":
+                path = "playback/previous"
+            default:
+                return
+        }
 
         Task {
-            let path = device.useV2 ? "playback/play-href" : "playback/play-item-href"
-            _ = try? await device.sendRequest(endpoint: path, method: "POST", body: ["href": href])
+            _ = try? await device.sendRequest(endpoint: path, method: "POST", body: body)
         }
     }
 }

@@ -9,12 +9,35 @@ struct LastPlayed: Codable, Equatable {
 
     private static let key = "lastPlayed"
 
+    private static let historyKey = "listeningHistory"
+
+    static func history() -> [LastPlayed] {
+        guard let data = UserDefaults.standard.data(forKey: historyKey) else { return [] }
+        return (try? JSONDecoder().decode([LastPlayed].self, from: data)) ?? []
+    }
+
+    static func clearHistory() {
+        UserDefaults.standard.removeObject(forKey: historyKey)
+    }
+
+    /// Keeps the 50 most recent songs, each listed once
+    private func addToHistory() {
+        var songs = Self.history()
+        guard songs.first?.songID != songID else { return }
+        songs.removeAll { $0.songID == songID }
+        songs.insert(self, at: 0)
+        if let data = try? JSONEncoder().encode(Array(songs.prefix(50))) {
+            UserDefaults.standard.set(data, forKey: Self.historyKey)
+        }
+    }
+
     static func load() -> LastPlayed? {
         guard let data = UserDefaults.standard.data(forKey: key) else { return nil }
         return try? JSONDecoder().decode(LastPlayed.self, from: data)
     }
 
     func save() {
+        addToHistory()
         if let data = try? JSONEncoder().encode(self) {
             UserDefaults.standard.set(data, forKey: Self.key)
         }

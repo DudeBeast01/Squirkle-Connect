@@ -193,6 +193,14 @@ struct HomeView: View {
                 jumpBackIn(lastSession, device)
             }
 
+            NavigationLink {
+                HistoryView(device: device) {
+                    viewingDevice = device
+                }
+            } label: {
+                Label("Listening History", systemImage: "clock.arrow.circlepath")
+            }
+
             // A new identity per device, so one PC's music never shows for another
             HomeFeedView(device: device, reloadToken: feedReloadToken) {
                 viewingDevice = device
