@@ -189,8 +189,23 @@ struct HomeView: View {
     @ViewBuilder
     private func homeTab(_ device: Device) -> some View {
         List {
+            if !device.isActive {
+                offlineBanner(device)
+            }
+
             if let lastSession, device.isActive, miniPlayer.track?.title != lastSession.title {
                 jumpBackIn(lastSession, device)
+            }
+
+            if device.isActive {
+                Button {
+                    Task {
+                        if await surpriseMe(device) { viewingDevice = device }
+                    }
+                } label: {
+                    Label("Surprise Me", systemImage: "dice")
+                }
+                .tint(.primary)
             }
 
             NavigationLink {
@@ -210,6 +225,43 @@ struct HomeView: View {
         .listStyle(.insetGrouped)
         .refreshable {
             await refreshHome()
+        }
+    }
+
+    /// Plays a random song from the library
+    @MainActor
+    private func surpriseMe(_ device: Device) async -> Bool {
+        do {
+            let first = try await device.runAppleMusicAPI(path: "/v1/me/library/songs?limit=1", returnContent: false)
+            let total = (((first as? [String: Any])?["data"] as? [String: Any])?["meta"] as? [String: Any])?["total"] as? Int
+                ?? ((first as? [String: Any])?["meta"] as? [String: Any])?["total"] as? Int ?? 0
+            guard total > 0 else { return false }
+
+            let pick = try await device.runAppleMusicAPI(path: "/v1/me/library/songs?limit=1&offset=\(Int.random(in: 0..<total))")
+            guard let id = (pick as? [[String: Any]])?.first?["id"] as? String else { return false }
+
+            let endpoint = device.useV2 ? "playback/play-href" : "playback/play-item-href"
+            _ = try await device.sendRequest(endpoint: endpoint, method: "POST", body: ["href": "/v1/me/library/songs/\(id)"])
+            return true
+        } catch {
+            return false
+        }
+    }
+
+    private func offlineBanner(_ device: Device) -> some View {
+        Section {
+            VStack(alignment: .leading, spacing: 8) {
+                Label("Can't reach \(device.friendlyName)", systemImage: "wifi.exclamationmark")
+                    .font(.headline)
+                Text("Check that Cider is open and on the same network.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                Button("Try Again") {
+                    Task { await DeviceManager.shared.checkDeviceActivity(device) }
+                }
+                .buttonStyle(.bordered)
+            }
+            .padding(.vertical, 4)
         }
     }
 

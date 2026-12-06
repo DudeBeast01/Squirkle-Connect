@@ -299,6 +299,8 @@ extension Changelog {
                 "Control Center buttons for volume and switching the widget device",
                 "A sleep timer in the player, including stop at the end of this song",
                 "Listening History on Home",
+                "Surprise Me on Home plays a random song from your library",
+                "A Try Again banner on Home when Cider can't be reached",
                 "squirkle://toggle, next and previous links",
                 "A Jump Back In card on Home",
                 "Hold the mini player for a volume slider, and a favourite button on it",
