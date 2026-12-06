@@ -1,0 +1,159 @@
+import SwiftUI
+
+/// The account's Apple Music pins, shown at the top of the Library.
+///
+/// Pins come from a private Apple Music request, sent through Cider like other requests.
+struct PinnedGrid: View {
+    @ObservedObject var device: Device
+
+    @State private var pins: [HomeItem] = []
+    @State private var failure: String? = nil
+    @State private var playFailed: Bool = false
+
+    private let columns = Array(
+        repeating: GridItem(.flexible(), spacing: 12, alignment: .top),
+        count: UserDevice.shared.isPad ? 6 : 3
+    )
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if !pins.isEmpty {
+                LazyVGrid(columns: columns, spacing: 14) {
+                    ForEach(pins) { pin in
+                        tile(pin)
+                            .modifier(MusicMenu(device: device, type: pin.type, id: pin.id, shareURL: pin.shareURL))
+                    }
+                }
+            } else if let failure {
+                Text("Couldn't load pins: \(failure)")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .padding(.horizontal)
+        .padding(.vertical, pins.isEmpty ? 0 : 8)
+        // Runs again on return, so new pins show up
+        .task(id: device.isActive) {
+            await load()
+        }
+        .alert("Couldn't Play", isPresented: $playFailed) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Cider on \(device.friendlyName) didn't accept that item.")
+        }
+    }
+
+    @ViewBuilder
+    private func tile(_ pin: HomeItem) -> some View {
+        let artwork = pin.artworkURL?.absoluteString ?? ""
+
+        switch pin.type {
+            case "library-albums":
+                NavigationLink {
+                    LibraryAlbumView(LibraryAlbum(id: pin.id, title: pin.title, artist: pin.subtitle, artwork: artwork))
+                        .environmentObject(device)
+                } label: {
+                    label(pin)
+                }
+                .buttonStyle(.plain)
+            case "library-playlists":
+                NavigationLink {
+                    LibraryPlaylistView(LibraryPlaylist(id: pin.id, name: pin.title, artwork: artwork))
+                        .environmentObject(device)
+                } label: {
+                    label(pin)
+                }
+                .buttonStyle(.plain)
+            case "library-artists":
+                NavigationLink {
+                    LibraryArtistView(artist: LibraryArtist(data: ["id": pin.id, "attributes": ["name": pin.title, "artwork": ["url": artwork]]]))
+                        .environmentObject(device)
+                } label: {
+                    label(pin)
+                }
+                .buttonStyle(.plain)
+            default:
+                Button {
+                    Task { await play(pin) }
+                } label: {
+                    label(pin)
+                }
+                .buttonStyle(.plain)
+        }
+    }
+
+    private func label(_ pin: HomeItem) -> some View {
+        let isArtist = pin.type.hasSuffix("artists")
+
+        return VStack(spacing: 4) {
+            Color.secondary.opacity(0.2)
+                .aspectRatio(1, contentMode: .fit)
+                .overlay {
+                    AsyncImage(url: pin.artworkURL) { image in
+                        image.resizable().scaledToFill()
+                    } placeholder: {
+                        Image(systemName: isArtist ? "person.fill" : "music.note")
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .clipShape(RoundedRectangle(cornerRadius: isArtist ? 1000 : 8))
+
+            Text(pin.title)
+                .font(.caption)
+                .lineLimit(1)
+        }
+    }
+
+    @MainActor
+    private func load() async {
+        guard device.isActive else { return }
+
+        do {
+            let path = "/v1/me/library/pins?art[url]=f&include[library-artists]=catalog&fields[artists]=artwork,name&limit=25"
+            let reply = try await device.runAppleMusicAPI(path: path, returnContent: false)
+
+            guard let body = (reply as? [String: Any])?["data"] as? [String: Any],
+                  let references = body["data"] as? [[String: Any]] else {
+                failure = "unexpected reply"
+                return
+            }
+
+            // Details are either in each entry or listed separately by type and ID
+            let resources = body["resources"] as? [String: Any]
+            let found = references.compactMap { reference -> HomeItem? in
+                var item = reference
+                if item["attributes"] == nil,
+                   let type = reference["type"] as? String,
+                   let id = reference["id"] as? String,
+                   let full = (resources?[type] as? [String: Any])?[id] as? [String: Any] {
+                    item = full
+                }
+                // Library artists keep their picture on the catalog artist
+                if var attributes = item["attributes"] as? [String: Any], attributes["artwork"] == nil,
+                   let catalog = (item["relationships"] as? [String: Any])?["catalog"] as? [String: Any],
+                   let first = (catalog["data"] as? [[String: Any]])?.first {
+                    attributes["artwork"] = (first["attributes"] as? [String: Any])?["artwork"]
+                    item["attributes"] = attributes
+                }
+                return HomeItem(json: item)
+            }
+
+            pins = found
+            failure = found.isEmpty && !references.isEmpty ? "unreadable entries" : nil
+        } catch {
+            if !Task.isCancelled {
+                failure = error.localizedDescription
+            }
+        }
+    }
+
+    @MainActor
+    private func play(_ pin: HomeItem) async {
+        do {
+            let path = device.useV2 ? "playback/play-href" : "playback/play-item-href"
+            _ = try await device.sendRequest(endpoint: path, method: "POST", body: ["href": pin.href])
+        } catch {
+            playFailed = true
+        }
+    }
+}

@@ -290,6 +290,7 @@ extension Changelog {
                 "Library, Home, Radio and Search tabs",
                 "A grid of your recently played songs at the top of Home",
                 "Search Apple Music for songs, albums, artists and playlists, with recent searches",
+                "Your Apple Music pins at the top of the Library",
                 "Songs and Artists in the Library, including an artist's albums",
                 "Apple's own Now Playing player on the Lock Screen and Dynamic Island.",
                 "A setting to turn Live Activities off or choose their style",

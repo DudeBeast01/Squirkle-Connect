@@ -71,6 +71,8 @@ struct BrowserView: View {
 
     private var libraryContent: some View {
         ScrollView(.vertical) {
+            PinnedGrid(device: device)
+
             tabs
             Divider()
 
