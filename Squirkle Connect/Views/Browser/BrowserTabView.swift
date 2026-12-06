@@ -198,7 +198,7 @@ extension BrowserTabView {
             let path: String = device.useV2 ? "playback/play-href" : "playback/play-item-href"
             _ = try await device.sendRequest(endpoint: path, method: "POST", body: ["href": href])
         } catch {
-            print("Error playing track: \(error)")
+            debugLog("Error playing track: \(error)")
         }
     }
 
@@ -231,7 +231,7 @@ extension BrowserTabView {
 
             return libraries
         } catch {
-            print("Error getting library: \(error)")
+            debugLog("Error getting library: \(error)")
         }
 
         return []
@@ -253,7 +253,7 @@ extension BrowserTabView {
 
             return libraries
         } catch {
-            print("Error getting library: \(error)")
+            debugLog("Error getting library: \(error)")
         }
 
         return []
@@ -268,7 +268,7 @@ extension BrowserTabView {
                 .filter { ($0["type"] as? String) == "library-songs" }
                 .map { LibraryTrack(data: $0) }
         } catch {
-            print("Error getting library songs: \(error)")
+            debugLog("Error getting library songs: \(error)")
         }
 
         return []
@@ -283,7 +283,7 @@ extension BrowserTabView {
                 .filter { ($0["type"] as? String) == "library-artists" }
                 .map { LibraryArtist(data: $0) }
         } catch {
-            print("Error getting library artists: \(error)")
+            debugLog("Error getting library artists: \(error)")
         }
 
         return []

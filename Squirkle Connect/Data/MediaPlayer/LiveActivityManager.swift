@@ -41,7 +41,7 @@ class LiveActivityManager {
             } else {
                 self.lastActivity = try Activity.request(attributes: .init(device: device), contentState: cont)
             }
-            print("STARTED LIVE ACTIVITY")
+            debugLog("STARTED LIVE ACTIVITY")
         }
     }
 
@@ -57,7 +57,7 @@ class LiveActivityManager {
                     sound: .default
                 ) : nil
             )
-        print("UPDATED1 LIVE ACTIVITY")
+        debugLog("UPDATED1 LIVE ACTIVITY")
     }
 
     func updateActivity(with track: Track) async {
@@ -76,7 +76,7 @@ class LiveActivityManager {
                     sound: .default
                 ) : nil
             )
-        print("UPDATED2 LIVE ACTIVITY")
+        debugLog("UPDATED2 LIVE ACTIVITY")
     }
 
     /// Starts the activity, or brings it up to date with the player
@@ -107,7 +107,7 @@ class LiveActivityManager {
                     content: .init(state: state, staleDate: nil, relevanceScore: 9.0)
                 )
             } catch {
-                print("Couldn't start Live Activity: \(error)")
+                debugLog("Couldn't start Live Activity: \(error)")
             }
         }
     }
@@ -121,7 +121,7 @@ class LiveActivityManager {
             } else {
                 await activity.end(using: activity.contentState, dismissalPolicy: .immediate)
             }
-            print("STOPPED LIVE ACTIVITY")
+            debugLog("STOPPED LIVE ACTIVITY")
         }
     }
 
@@ -158,7 +158,7 @@ class LiveActivityManager {
                 let (data, _) = try await URLSession.shared.data(from: artworkURL)
                 return data
             } catch {
-                print("Error loading image: \(error)")
+                debugLog("Error loading image: \(error)")
             }
             return nil
         }

@@ -128,7 +128,7 @@ struct RadioView: View {
             _ = try await device.sendRequest(endpoint: path, method: "POST", body: ["href": station.href])
             didPlay()
         } catch {
-            print("Error playing \(station.href): \(error)")
+            debugLog("Error playing \(station.href): \(error)")
             playFailed = true
         }
     }

@@ -43,11 +43,11 @@ struct LibraryAlbum: Identifiable, Hashable {
             }
             
             if let attributes: [String: Any] = data[0]["attributes"] as? [String: Any] {
-                print(attributes)
+                debugLog(attributes)
 
                 var audio: Track.AudioType = .unknown
                 if let audioTraits: [String] = attributes["audioTraits"] as? [String] {
-                    print(audioTraits)
+                    debugLog(audioTraits)
                     audio = Track.AudioType.find(audioTraits)
                 }
 
@@ -60,7 +60,7 @@ struct LibraryAlbum: Identifiable, Hashable {
 
             return (nil, .unknown)
         } catch {
-            print("Error getting album details: \(error)")
+            debugLog("Error getting album details: \(error)")
             return (nil, .unknown)
         }
     }

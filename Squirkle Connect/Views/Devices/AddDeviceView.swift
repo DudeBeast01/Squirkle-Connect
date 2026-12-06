@@ -35,7 +35,7 @@ struct AddDeviceView: View {
 						throw NetworkError.decodingError
 					}
 				} catch {
-					print(error)
+					debugLog(error)
 
 					// if we're here, it probably means that `tryAuth` didn't return an auth error, but threw an http error
 					self.authenticating = false
@@ -147,7 +147,7 @@ struct AddDeviceView: View {
 			throw NetworkError.invalidURL
 		}
 
-		print("Sending request to: \(url.absoluteString)")
+		debugLog("Sending request to: \(url.absoluteString)")
 
 		var request = URLRequest(url: url)
 		request.httpMethod = "POST"
@@ -155,17 +155,17 @@ struct AddDeviceView: View {
 		if let data = try? JSONEncoder().encode(authRequest), let body = try? JSONSerialization.jsonObject(with: data) {
 			request.httpBody = try? JSONSerialization.data(withJSONObject: body)
 			request.addValue("application/json", forHTTPHeaderField: "Content-Type")
-			print("Request body: \(body)")
+			debugLog("Request body: \(body)")
 		}
 
 		let (data, response) = try await URLSession.shared.data(for: request)
-		print("Response raw: \(String(data: data, encoding: .utf8) ?? "[No data]")")
+		debugLog("Response raw: \(String(data: data, encoding: .utf8) ?? "[No data]")")
 
 		guard let httpResponse = response as? HTTPURLResponse else {
 			throw NetworkError.invalidResponse
 		}
 
-		print("Response status code: \(httpResponse.statusCode)")
+		debugLog("Response status code: \(httpResponse.statusCode)")
 
 		guard (200...299).contains(httpResponse.statusCode) else {
 			if let authError: AuthRequest.Error = AuthRequest.Error.matchCode(with: httpResponse.statusCode) {
@@ -177,15 +177,15 @@ struct AddDeviceView: View {
 
 		let json = try JSONSerialization.jsonObject(with: data, options: [])
 		let jsonData = (json as! [String: Any])["data"]!
-		print(jsonData)
+		debugLog(jsonData)
 		return jsonData
 	}
 
 	func fetchDevices(from jsonString: String) -> ConnectionInfo? {
-		print("Received JSON string: \(jsonString)")  // Log the received JSON string
+		debugLog("Received JSON string: \(jsonString)")  // Log the received JSON string
 
 		guard let jsonData = jsonString.data(using: .utf8) else {
-			print("Error: Unable to convert JSON string to Data")
+			debugLog("Error: Unable to convert JSON string to Data")
 			AppPrompt.shared.showingPrompt = .oldDevice
 			return nil
 		}
@@ -194,7 +194,7 @@ struct AddDeviceView: View {
 			let connectionInfo = try JSONDecoder().decode(ConnectionInfo.self, from: jsonData)
 			return connectionInfo
 		} catch {
-			print("Error decoding ConnectionInfo: \(error)")
+			debugLog("Error decoding ConnectionInfo: \(error)")
 			AppPrompt.shared.showingPrompt = .oldDevice
 			return nil
 		}
@@ -380,7 +380,7 @@ struct QRScannerView: UIViewControllerRepresentable {
         }
 
         func qrScanningDidFail() {
-            print("Scanning Failed. Please try again.")
+            debugLog("Scanning Failed. Please try again.")
         }
 
         func qrScanningSucceededWithCode(_ str: String?) {

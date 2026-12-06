@@ -188,7 +188,7 @@ extension LibraryPlaylistView {
 			let path: String = device.useV2 ? "playback/play-href" : "playback/play-item-href"
 			_ = try await device.sendRequest(endpoint: path, method: "POST", body: ["href": href])
 		} catch {
-			print("Error playing track: \(error)")
+			debugLog("Error playing track: \(error)")
 		}
 	}
 
@@ -199,7 +199,7 @@ extension LibraryPlaylistView {
 
 			_ = try await device.sendRequest(endpoint: path, method: method)
 		} catch {
-			print("Error clearing queue: \(error)")
+			debugLog("Error clearing queue: \(error)")
 		}
 	}
 
@@ -207,7 +207,7 @@ extension LibraryPlaylistView {
 		do {
 			_ = try await device.sendRequest(endpoint: "playback/next", method: "POST")
 		} catch {
-			print("Error playing next track: \(error)")
+			debugLog("Error playing next track: \(error)")
 		}
 	}
 
@@ -217,7 +217,7 @@ extension LibraryPlaylistView {
 				let path: String = device.useV2 ? "queue/add-later" : "playback/play-later"
 				let _ = try await device.sendRequest(endpoint: path, method: "POST", body: ["id": playingTrack.id, "type": "song"])
 			} catch {
-				print("Error playing next: \(error)")
+				debugLog("Error playing next: \(error)")
 			}
 		}
 	}
@@ -228,7 +228,7 @@ extension LibraryPlaylistView {
 				let path: String = device.useV2 ? "queue/add-next" : "playback/play-next"
 				let _ = try await device.sendRequest(endpoint: path, method: "POST", body: ["id": playingTrack.id, "type": "song"])
 			} catch {
-				print("Error playing next: \(error)")
+				debugLog("Error playing next: \(error)")
 			}
 		}
 	}
@@ -246,7 +246,7 @@ extension LibraryPlaylistView {
 
             return libraries
         } catch {
-            print("Error getting library: \(error)")
+            debugLog("Error getting library: \(error)")
         }
 
         return []
@@ -255,11 +255,11 @@ extension LibraryPlaylistView {
     func getAlbum(of track: LibraryTrack) async -> LibraryAlbum? {
         do {
             guard let data = try await device.runAppleMusicAPI(path: "/v1/me/library/songs/\(track.id)/albums") as? [[String: Any]] else { return nil }
-            print(data)
+            debugLog(data)
 
             return LibraryAlbum(data: data[0])
         } catch {
-            print("Error getting library: \(error)")
+            debugLog("Error getting library: \(error)")
         }
 
         return nil

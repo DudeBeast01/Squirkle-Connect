@@ -57,7 +57,7 @@ struct Track: Codable, Identifiable, Equatable {
                 return image
             }
         } catch {
-            print("Error loading image: \(error)")
+            debugLog("Error loading image: \(error)")
         }
         return nil
     }
@@ -209,7 +209,7 @@ struct Track: Codable, Identifiable, Equatable {
         private func decodeHtml() -> [(start: Double, end: Double, line: String)]? {
             guard let p = self.body.matches(of: /<p .+<\/p>/).first else { return nil }
 
-            print()
+            debugLog("")
             let timeCodes = String("\(p.0)").matches(of: /[a-z]+=\\"[\d:\.]+\\"/)
             let beginStr = timeCodes.filter({ String("\($0.0)").starts(with: "begin") }).map { "\($0)" }
             let endStr = timeCodes.filter({ String("\($0.0)").starts(with: "end") }).map { "\($0)" }
@@ -238,7 +238,7 @@ struct Track: Codable, Identifiable, Equatable {
         }
 
         private func toSeconds(using time: String) -> Double? {
-            print("doing stuff with \(time)")
+            debugLog("doing stuff with \(time)")
             let components = time.split(separator: ":")
             guard components.count == 3, let hours = Double(components[0]), let minutes = Double(components[1]), let seconds = Double(components[2]) else { return nil }
 

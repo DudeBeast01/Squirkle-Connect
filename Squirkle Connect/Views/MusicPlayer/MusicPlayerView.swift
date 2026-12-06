@@ -225,7 +225,7 @@ struct MusicPlayerView: View {
                 }
                 .minimalView()
             } else if self.showingLyrics {
-                LyricsView(device: device, currentTrack: $currentTrack, currentTime: $currentTime)
+                LyricsView(device: device, currentTrack: $currentTrack, currentTime: $currentTime, isPlaying: isPlaying)
                     .frame(height: 600)
             }
 
@@ -334,7 +334,7 @@ struct MusicPlayerView: View {
         }
         .overlay(alignment: .center) {
             if self.showingLyrics {
-                LyricsView(device: device, currentTrack: $currentTrack, currentTime: $currentTime)
+                LyricsView(device: device, currentTrack: $currentTrack, currentTime: $currentTime, isPlaying: isPlaying)
                     .frame(maxHeight: .infinity)
             }
         }

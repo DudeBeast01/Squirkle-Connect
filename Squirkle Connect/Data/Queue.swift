@@ -50,10 +50,10 @@ struct Queue {
     mutating func move(from: IndexSet, to: Int) {
         guard let first = from.first, let last = from.last else { return }
 
-        print("first: \(first + offset)")
-        print("last: \(last + offset)")
+        debugLog("first: \(first + offset)")
+        debugLog("last: \(last + offset)")
 
-        print("to: \(to + offset)")
+        debugLog("to: \(to + offset)")
         self.tracks.move(fromOffsets: IndexSet(integersIn: (first + offset)...(last + offset)), toOffset: to + offset)
     }
 

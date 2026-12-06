@@ -8,7 +8,7 @@ public class AppDelegate: UIResponder, UIApplicationDelegate, ObservableObject {
     static let shared: AppDelegate = .init()
 
     public func applicationWillTerminate(_ application: UIApplication) {
-        print("App terminated")
+        debugLog("App terminated")
 
         // this doesn't work
         if let activity = Activity<NowPlayingLiveActivity.NowPlayingAttributes>.activities.first {

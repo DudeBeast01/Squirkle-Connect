@@ -148,7 +148,7 @@ struct LyricShare: View {
                 return image
             }
         } catch {
-            print("Error loading image: \(error)")
+            debugLog("Error loading image: \(error)")
         }
         return nil
     }

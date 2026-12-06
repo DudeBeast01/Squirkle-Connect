@@ -67,7 +67,7 @@ struct LibraryArtistView: View {
                 (l["type"] as? String) == "library-albums" ? LibraryAlbum(data: l) : nil
             }
         } catch {
-            print("Error getting artist albums: \(error)")
+            debugLog("Error getting artist albums: \(error)")
         }
 
         return []

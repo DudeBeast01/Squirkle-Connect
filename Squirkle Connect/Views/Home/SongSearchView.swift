@@ -206,7 +206,7 @@ struct SongSearchView: View {
             let path = device.useV2 ? "playback/play-href" : "playback/play-item-href"
             _ = try await device.sendRequest(endpoint: path, method: "POST", body: ["href": href])
         } catch {
-            print("Error playing \(href): \(error)")
+            debugLog("Error playing \(href): \(error)")
             playFailed = true
         }
     }

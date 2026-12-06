@@ -40,7 +40,7 @@ struct ContributorsView: View {
                         do {
                             self.fetchedContribs = try await self.getContributors() ?? []
                         } catch {
-                            print(error)
+                            debugLog(error)
                         }
                     }
                     .listRowBackground(Color.clear)
@@ -155,7 +155,7 @@ struct ContributorsView: View {
 
             return contribs
         } else {
-            print("Couldn't rematch type [String : String] for contributors")
+            debugLog("Couldn't rematch type [String : String] for contributors")
         }
         return nil
     }

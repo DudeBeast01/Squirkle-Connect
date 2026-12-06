@@ -175,7 +175,7 @@ struct HomeFeedView: View {
             _ = try await device.sendRequest(endpoint: path, method: "POST", body: ["href": item.href])
             didPlay()
         } catch {
-            print("Error playing \(item.href): \(error)")
+            debugLog("Error playing \(item.href): \(error)")
             playFailed = true
         }
     }

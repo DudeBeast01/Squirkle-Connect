@@ -27,6 +27,7 @@ struct HomeView: View {
     @State private var volumeDevice: Device? = nil
     @AppStorage("showLyricsPanel") private var showLyricsPanel: Bool = false
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.scenePhase) private var scenePhase
 
     enum HomeTab: String, Hashable {
         case library
@@ -123,8 +124,8 @@ struct HomeView: View {
         .task(id: device.id) {
             UserDefaults.standard.set(device.id.uuidString, forKey: SystemNowPlaying.deviceKey)
             while !Task.isCancelled {
-                // The full player does its own updating while it is open
-                if viewingDevice == nil {
+                // The full player does its own updating while it is open, and nobody sees the bar in the background
+                if viewingDevice == nil && scenePhase == .active {
                     await miniPlayer.refresh(device)
                 }
                 // Check again quickly until the device has answered
@@ -133,6 +134,27 @@ struct HomeView: View {
         }
         .tint(.blue)
         .sensoryFeedback(.selection, trigger: selectedTab)
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active {
+                adoptWidgetDevice()
+                // Catch up straight away instead of waiting for the next check
+                Task { await miniPlayer.refresh(device) }
+            }
+        }
+    }
+
+    /// Switching device from Control Center or a widget only changes the shared choice,
+    /// so the app follows it when it opens
+    private func adoptWidgetDevice() {
+        guard let id = UserDefaults.main.string(forKey: "widgetDeviceID"), !id.isEmpty else { return }
+
+        let seen = UserDefaults.standard.string(forKey: "lastSeenWidgetDeviceID")
+        guard id != seen else { return }
+        UserDefaults.standard.set(id, forKey: "lastSeenWidgetDeviceID")
+
+        guard id != homeDeviceID, deviceManager.devices.contains(where: { $0.id.uuidString == id }) else { return }
+        homeDeviceID = id
+        UserDefaults.standard.set(id, forKey: SystemNowPlaying.deviceKey)
     }
 
     /// Every tab owns its navigation stack so pushed screens keep the tab bar.

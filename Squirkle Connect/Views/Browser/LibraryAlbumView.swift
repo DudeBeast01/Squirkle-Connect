@@ -284,7 +284,7 @@ extension LibraryAlbumView {
 			let path: String = device.useV2 ? "playback/play-href" : "playback/play-item-href"
 			_ = try await device.sendRequest(endpoint: path, method: "POST", body: ["href": href])
         } catch {
-            print("Error playing track: \(error)")
+            debugLog("Error playing track: \(error)")
         }
     }
 
@@ -295,7 +295,7 @@ extension LibraryAlbumView {
 
 			_ = try await device.sendRequest(endpoint: path, method: method)
         } catch {
-            print("Error clearing queue: \(error)")
+            debugLog("Error clearing queue: \(error)")
         }
     }
 
@@ -303,7 +303,7 @@ extension LibraryAlbumView {
         do {
             _ = try await device.sendRequest(endpoint: "playback/next", method: "POST")
         } catch {
-            print("Error playing next track: \(error)")
+            debugLog("Error playing next track: \(error)")
         }
     }
 
@@ -313,7 +313,7 @@ extension LibraryAlbumView {
 				let path: String = device.useV2 ? "queue/add-later" : "playback/play-later"
 				let _ = try await device.sendRequest(endpoint: path, method: "POST", body: ["id": playingTrack.id, "type": "song"])
             } catch {
-                print("Error playing next: \(error)")
+                debugLog("Error playing next: \(error)")
             }
         }
     }
@@ -324,7 +324,7 @@ extension LibraryAlbumView {
 				let path: String = device.useV2 ? "queue/add-next" : "playback/play-next"
                 let _ = try await device.sendRequest(endpoint: path, method: "POST", body: ["id": playingTrack.id, "type": "song"])
             } catch {
-                print("Error playing next: \(error)")
+                debugLog("Error playing next: \(error)")
             }
         }
     }
@@ -348,7 +348,7 @@ extension LibraryAlbumView {
 
             return libraries
         } catch {
-            print("Error getting library: \(error)")
+            debugLog("Error getting library: \(error)")
         }
 
         return []
@@ -367,7 +367,7 @@ extension LibraryAlbumView {
                 }
             }
         } catch {
-            print("Error getting album details: \(error)")
+            debugLog("Error getting album details: \(error)")
         }
     }
 }

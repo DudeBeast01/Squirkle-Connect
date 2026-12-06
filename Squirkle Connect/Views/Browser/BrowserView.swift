@@ -203,7 +203,7 @@ extension BrowserView {
 
             return libraries
         } catch {
-            print("Error getting library: \(error)")
+            debugLog("Error getting library: \(error)")
         }
 
         return []

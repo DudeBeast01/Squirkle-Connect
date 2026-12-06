@@ -7,11 +7,12 @@ struct LyricsPanel: View {
     @State private var track: Track?
     @State private var time: Double = 0
     @State private var isPlaying: Bool = false
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         Group {
             if track != nil {
-                LyricsView(device: device, currentTrack: $track, currentTime: $time)
+                LyricsView(device: device, currentTrack: $track, currentTime: $time, isPlaying: isPlaying)
             } else {
                 ContentUnavailableView("Nothing Playing", systemImage: "quote.bubble")
             }
@@ -19,18 +20,11 @@ struct LyricsPanel: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color.black)
         .environment(\.colorScheme, .dark)
-        // Ask Cider every few seconds
+        // Ask Cider every couple of seconds. The lyrics keep their own time in between.
         .task {
             while !Task.isCancelled {
-                await refresh()
-                try? await Task.sleep(for: .seconds(3))
-            }
-        }
-        // Move the lyrics along in between
-        .task {
-            while !Task.isCancelled {
-                try? await Task.sleep(for: .milliseconds(250))
-                if isPlaying { time += 0.25 }
+                if scenePhase == .active { await refresh() }
+                try? await Task.sleep(for: .seconds(2))
             }
         }
     }

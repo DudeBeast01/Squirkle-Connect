@@ -60,7 +60,7 @@ class DeviceManager: ObservableObject {
 
 		let v2: Bool = CiderClient(device: device).useV2
 		let url: URL? = v2 ? URL(string: "\(device.fullAddress)/api/v2/client/info") : URL(string: "\(device.fullAddress)/api/v1/playback/active")
-		guard let url else { print("[DeviceManager+checkDeviceActivity] Couldn't fetch device version and/or API path (\(device.friendlyName)"); return }
+		guard let url else { debugLog("[DeviceManager+checkDeviceActivity] Couldn't fetch device version and/or API path (\(device.friendlyName)"); return }
 
         var request = URLRequest(url: url)
         request.addValue(device.token, forHTTPHeaderField: "apptoken")
@@ -94,7 +94,7 @@ class DeviceManager: ObservableObject {
             let decodedDevices: [Device] = try decoder.decode([Device].self, from: savedDevicesData)
             return decodedDevices
         } catch {
-            print("Error decoding saved devices: \(error)")
+            debugLog("Error decoding saved devices: \(error)")
             UserDefaults.standard.set(nil, forKey: "savedDevices") // remove devices to avoid corruption
             return []
         }

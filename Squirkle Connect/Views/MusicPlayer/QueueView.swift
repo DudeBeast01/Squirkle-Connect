@@ -150,7 +150,7 @@ struct QueueView<Content : View>: View {
             try? await Task.sleep(nanoseconds: 500_000_000) // we don't wait, then the *fetchQueueItems* will error
             await self.fetchQueueItems()
         } catch {
-            print(error)
+            debugLog(error)
         }
     }
 
@@ -161,25 +161,25 @@ struct QueueView<Content : View>: View {
 			let method: String = device.useV2 ? "DELETE" : "POST"
             _ = try await device.sendRequest(endpoint: path, method: method, body: ["index": index + sourceQueue.offset]) // body unused in v2
         } catch {
-            print(error)
+            debugLog(error)
         }
     }
 
     func playFromQueue(_ track: Track) async {
         guard let sourceQueue, let index = sourceQueue.tracks.firstIndex(where: { $0.id == track.id }) else { return }
-        print("[QUEUE] play from queue")
+        debugLog("[QUEUE] play from queue")
 
         do {
 			let path: String = device.useV2 ? "queue/jump" : "playback/queue/change-to-index"
             _ = try await device.sendRequest(endpoint: path, method: "POST", body: ["index" : index + sourceQueue.offset])
             await self.updateQueue(newTrack: track)
         } catch {
-            print(error)
+            debugLog(error)
         }
     }
 
     private func updateQueue(newTrack: Track) async {
-        print("[QUEUE] smart update")
+        debugLog("[QUEUE] smart update")
         if newTrack.id == queueItems.first?.id { // newTrack is the next playing song in the queue
             queueItems = Array(queueItems.dropFirst())
         } else {
@@ -188,9 +188,9 @@ struct QueueView<Content : View>: View {
     }
 
     func fetchQueueItems() async {
-        guard let currentTrack else { print("[QUEUE] Need currentTrack to get current queue"); return }
+        guard let currentTrack else { debugLog("[QUEUE] Need currentTrack to get current queue"); return }
 
-        print("Fetching current queue")
+        debugLog("Fetching current queue")
 		do {
 			if device.useV2 {
 				// v2
@@ -214,7 +214,7 @@ struct QueueView<Content : View>: View {
 				}
 			}
         } catch {
-            print(error)
+            debugLog(error)
         }
     }
 
