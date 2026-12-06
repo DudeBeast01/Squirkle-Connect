@@ -235,9 +235,10 @@ struct QueueView<Content : View>: View {
 
         if let artwork = info["artwork"] as? [String: Any],
            var artworkUrl = artwork["url"] as? String {
-            // Replace placeholders in artwork URL
-            artworkUrl = artworkUrl.replacingOccurrences(of: "{w}", with: "1024")
-            artworkUrl = artworkUrl.replacingOccurrences(of: "{h}", with: "1024")
+            // Queue rows show this at 50x50; 200 covers 4x without wasting
+            // bandwidth on a 1024 image per row.
+            artworkUrl = artworkUrl.replacingOccurrences(of: "{w}", with: "200")
+            artworkUrl = artworkUrl.replacingOccurrences(of: "{h}", with: "200")
 
             let data: Data? = nil
 
