@@ -112,28 +112,31 @@ struct PinnedGrid: View {
             let path = "/v1/me/library/pins?art[url]=f&include[library-artists]=catalog&fields[artists]=artwork,name&limit=25"
             let reply = try await device.runAppleMusicAPI(path: path, returnContent: false)
 
-            // Cider wraps Apple's reply in a few different ways, so look for the list wherever it is
+            // Cider wraps Apple's reply in a few different ways, so look for the list
+            // wherever it is. The wrapper is {"data": ...}; when that payload is an
+            // array it is the list of pins itself, otherwise it may hold "data"
+            // (the entries), "resources" (details by type and ID) and "errors".
             let top = reply as? [String: Any]
-            var body: [String: Any] = [:]
-            var references: [[String: Any]]?
+            var body: [String: Any] = top ?? [:]
+            var references: [[String: Any]]? = nil
 
-            for candidate in [top, top?["data"] as? [String: Any], (top?["data"] as? [String: Any])?["data"] as? [String: Any]] {
-                guard let candidate else { continue }
-                if let list = candidate["data"] as? [[String: Any]] {
-                    body = candidate
-                    references = list
-                    break
-                }
-            }
-            if references == nil, let list = top?["data"] as? [[String: Any]] {
+            if let list = reply as? [[String: Any]] {
+                // The v2 client already unwrapped Cider's wrapper, so the reply
+                // is the list of entries itself.
                 references = list
+            } else if let list = top?["data"] as? [[String: Any]] {
+                references = list
+            } else if let payload = top?["data"] as? [String: Any] {
+                body = payload
+                references = payload["data"] as? [[String: Any]]
             }
 
             guard let references else {
-                let errors = (top?["errors"] as? [[String: Any]])?.first?["detail"] as? String
-                    ?? ((top?["data"] as? [String: Any])?["errors"] as? [[String: Any]])?.first?["detail"] as? String
-                let keys = (top?.keys.sorted().joined(separator: ", ")) ?? "none"
-                failure = errors ?? "unexpected reply (\(keys))"
+                // Surface Apple's own explanation when there is one
+                let errorLists = [top?["errors"], body["errors"]].compactMap { $0 as? [[String: Any]] }
+                let detail = errorLists.first?.first?["detail"] as? String
+                let keys = body.keys.isEmpty ? "none" : body.keys.sorted().joined(separator: ", ")
+                failure = detail ?? "unexpected reply (\(keys))"
                 return
             }
 
