@@ -75,6 +75,12 @@ struct HomeView: View {
         .task {
             while !Task.isCancelled {
                 for device in deviceManager.devices {
+                    // The live socket already proves the home device is
+                    // reachable, so don't also spend a request on it.
+                    if device.id == homeDevice?.id, PlaybackSocket.shared.isConnected {
+                        if !device.isActive { device.isActive = true }
+                        continue
+                    }
                     Task { await deviceManager.checkDeviceActivity(device) }
                 }
                 try? await Task.sleep(for: .seconds(max(refreshInterval, 1)))
