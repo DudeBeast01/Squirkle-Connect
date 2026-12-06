@@ -179,7 +179,7 @@ extension Device {
 
         var request = URLRequest(url: url)
         request.httpMethod = method
-        request.timeoutInterval = 30
+        request.timeoutInterval = 8
         request.addValue(self.token, forHTTPHeaderField: "apptoken")
 
         if let body = body {
@@ -188,7 +188,7 @@ extension Device {
             debugLog("Request body: \(body)")
         }
 
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let (data, response) = try await Network.apiSession.data(for: request)
 		debugLog("Response raw: \(String(data: data, encoding: .utf8) ?? "[No data]")")
 
         guard let httpResponse = response as? HTTPURLResponse else {

@@ -80,12 +80,22 @@
 			);
 			target = B9CDA8392CC686AA00FBF580 /* NowPlayingExtension */;
 		};
+		B9E7DA052D0125E800840996 /* Exceptions for "Squirkle Connect" folder in "Squirkle Connect" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Data/Queue.swift,
+			);
+			target = FA14E3462C7CA1C200904A49 /* Squirkle Connect */;
+		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		B998C12B2EA2B54500FF1517 /* Squirkle Connect */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = "Squirkle Connect";
+			exceptions = (
+				B9E7DA052D0125E800840996 /* Exceptions for "Squirkle Connect" folder in "Squirkle Connect" target */,
+			);
 			sourceTree = "<group>";
 		};
 		B9E7D9FC2D0125E800840996 /* NowPlaying */ = {

@@ -8,3 +8,27 @@ enum NetworkError: Error {
     case decodingError
     case serverError(String)
 }
+
+enum Network {
+    /// One shared session for every Cider API call.
+    ///
+    /// Tuned for a LAN link, where the goal is the smallest possible delay:
+    /// - connections are kept alive and reused, so there is no TCP handshake
+    ///   before each request once the first one has gone through;
+    /// - dynamic replies (now-playing, state, queue) are never cached, so the
+    ///   app never shows a stale track;
+    /// - the per-request timeout is short, so an unreachable host fails fast
+    ///   instead of hanging for the default 30 seconds;
+    /// - `.responsiveData` asks the system to treat these as latency-sensitive.
+    static let apiSession: URLSession = {
+        let config = URLSessionConfiguration.ephemeral
+        config.timeoutIntervalForRequest = 8
+        config.timeoutIntervalForResource = 30
+        config.httpMaximumConnectionsPerHost = 6
+        config.requestCachePolicy = .reloadIgnoringLocalCacheData
+        config.networkServiceType = .responsiveData
+        config.waitsForConnectivity = false
+        config.urlCache = nil
+        return URLSession(configuration: config)
+    }()
+}

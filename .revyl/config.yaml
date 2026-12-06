@@ -7,6 +7,7 @@ build:
     profiles:
         development:
             ios:
+                app_id: 13d9eb3a-ec3b-4731-8785-f3cb388cce4b
                 build_commands:
                     - xcodebuild -project 'Squirkle Connect.xcodeproj' -scheme 'Squirkle Connect' -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' ARCHS=arm64 -derivedDataPath build
                 output_path: build/Build/Products/Debug-iphonesimulator/*.app

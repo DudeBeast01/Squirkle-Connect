@@ -123,14 +123,19 @@ struct HomeView: View {
         }
         .task(id: device.id) {
             UserDefaults.standard.set(device.id.uuidString, forKey: SystemNowPlaying.deviceKey)
+            miniPlayer.start(device)
             while !Task.isCancelled {
-                // The full player does its own updating while it is open, and nobody sees the bar in the background
+                // The full player does its own updating while it is open, the
+                // shared socket pushes changes the rest of the time, and nobody
+                // sees the bar in the background. Only poll as a fallback while
+                // the socket is down.
                 if viewingDevice == nil && scenePhase == .active {
                     await miniPlayer.refresh(device)
                 }
                 // Check again quickly until the device has answered
                 try? await Task.sleep(for: .seconds(device.isActive ? 4 : 1))
             }
+            PlaybackSocket.shared.stop()
         }
         .tint(.blue)
         .sensoryFeedback(.selection, trigger: selectedTab)

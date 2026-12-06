@@ -1487,7 +1487,7 @@ struct MusicPlayerView: View {
             debugLog("Request body: \(body)")
         }
 
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let (data, response) = try await Network.apiSession.data(for: request)
         //        debugLog("Response raw: \(String(data: data, encoding: .utf8) ?? "[No data]")")
 
         guard let httpResponse = response as? HTTPURLResponse else {
@@ -1503,9 +1503,13 @@ struct MusicPlayerView: View {
 		do {
 			let json = try JSONSerialization.jsonObject(with: data, options: [])
 			if self.device.useV2 {
-				let jsonData = (json as! [String: Any])["data"]!
-				debugLog(jsonData)
-				return jsonData
+				// A v2 reply usually wraps its payload in "data", but some
+				// endpoints reply with the bare object. Never force-unwrap.
+				if let jsonDict = json as? [String: Any], let jsonData = jsonDict["data"] {
+					debugLog(jsonData)
+					return jsonData
+				}
+				return json
 			} else {
 //                debugLog("Received data: \(json)")
 				return json

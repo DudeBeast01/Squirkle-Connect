@@ -64,8 +64,9 @@ class DeviceManager: ObservableObject {
 
         var request = URLRequest(url: url)
         request.addValue(device.token, forHTTPHeaderField: "apptoken")
+        request.timeoutInterval = 8
 
-        if let activity = try? await URLSession.shared.data(for: request),
+        if let activity = try? await Network.apiSession.data(for: request),
            let httpurl: HTTPURLResponse = activity.1 as? HTTPURLResponse {
             await MainActor.run {
                 let online = httpurl.statusCode == 200

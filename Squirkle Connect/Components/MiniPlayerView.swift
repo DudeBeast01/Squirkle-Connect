@@ -1,5 +1,99 @@
 import SwiftUI
 import Combine
+import SocketIO
+
+/// A single Socket.IO connection to the active Cider, shared app-wide.
+///
+/// The full player used to be the only thing listening for `API:Playback`
+/// events, so the mini player had to poll over HTTP every few seconds and could
+/// show a track change seconds late. This keeps one socket open for the whole
+/// app and republishes what Cider pushes, so the mini player updates the moment
+/// Cider does — no polling delay on a LAN.
+@MainActor
+final class PlaybackSocket: ObservableObject {
+    static let shared = PlaybackSocket()
+
+    /// The track Cider last reported, or nil when nothing is playing.
+    @Published private(set) var track: MiniTrack?
+    /// Whether Cider is currently playing.
+    @Published private(set) var isPlaying: Bool = false
+    /// True while the socket is connected; the UI falls back to polling when not.
+    @Published private(set) var isConnected: Bool = false
+
+    private var manager: SocketManager?
+    private var socket: SocketIOClient?
+    private var deviceID: UUID?
+
+    private init() {}
+
+    /// Connects to `device`, replacing any previous connection.
+    func start(_ device: Device) {
+        guard deviceID != device.id || socket == nil else { return }
+        stop()
+
+        deviceID = device.id
+        track = nil
+        isPlaying = false
+
+        let base = device.connectionMethod == .tunnel ? "https://\(device.host)" : "http://\(device.host):10767"
+        guard let url = URL(string: base) else { return }
+
+        // No `.compress`: on a LAN the deflate step only adds latency.
+        let manager = SocketManager(socketURL: url, config: [.log(false)])
+        self.manager = manager
+        let socket = manager.defaultSocket
+        self.socket = socket
+
+        socket.on(clientEvent: .connect) { [weak self] _, _ in
+            Task { @MainActor in self?.isConnected = true }
+        }
+        socket.on(clientEvent: .disconnect) { [weak self] _, _ in
+            Task { @MainActor in self?.isConnected = false }
+        }
+        socket.on("API:Playback") { [weak self] data, _ in
+            guard let playback = data.first as? [String: Any],
+                  let type = playback["type"] as? String,
+                  let info = playback["data"] as? [String: Any] else { return }
+            Task { @MainActor in self?.apply(type: type, info: info) }
+        }
+
+        socket.connect()
+    }
+
+    func stop() {
+        socket?.disconnect()
+        socket = nil
+        manager = nil
+        deviceID = nil
+        isConnected = false
+    }
+
+    private func apply(type: String, info: [String: Any]) {
+        switch type {
+        case "playbackStatus.nowPlayingItemDidChange":
+            // A new track: everything about it is in this payload.
+            guard let newTrack = MiniTrack(info: info) else { return }
+            track = newTrack
+            isPlaying = false
+            if !newTrack.songID.isEmpty {
+                LastPlayed(songID: newTrack.songID, title: newTrack.title, artist: newTrack.artist, artworkURL: newTrack.artworkURL).save()
+            }
+        case "playbackStatus.nowPlayingStatusDidChange":
+            // Same track, but the favourite flag may have flipped.
+            guard var current = track else { return }
+            if let fav = (info["inFavorites"] as? NSNumber)?.boolValue {
+                current.isFavourite = fav
+                track = current
+            }
+        case "playbackStatus.playbackStateDidChange":
+            if let state = info["state"] as? String { isPlaying = state == "playing" }
+        case "playbackStatus.playbackTimeDidChange":
+            if let playing = (info["isPlaying"] as? NSNumber)?.boolValue { isPlaying = playing }
+        default:
+            break
+        }
+    }
+}
 
 /// What the mini player shows. Kept outside the view, as iOS rebuilds the view
 /// when it moves between its full and compact places around the tab bar.
@@ -10,17 +104,51 @@ final class MiniPlayerModel: ObservableObject {
     @Published private(set) var isBusy: Bool = false
 
     private var deviceID: UUID?
+    private var installed = false
+    private var cancellables = Set<AnyCancellable>()
 
+    /// Starts following `device`: live over the shared socket, with HTTP polling
+    /// only as a fallback while the socket is down.
+    func start(_ device: Device) {
+        if deviceID != device.id {
+            deviceID = device.id
+            track = nil
+            isPlaying = false
+        }
+
+        PlaybackSocket.shared.start(device)
+
+        // Mirror the socket's published state exactly once.
+        guard !installed else { return }
+        installed = true
+
+        PlaybackSocket.shared.$track
+            .sink { [weak self] newTrack in
+                guard let self else { return }
+                if self.track != newTrack {
+                    self.track = newTrack
+                    if let newTrack, !newTrack.songID.isEmpty {
+                        LastPlayed(songID: newTrack.songID, title: newTrack.title, artist: newTrack.artist, artworkURL: newTrack.artworkURL).save()
+                    }
+                }
+            }
+            .store(in: &cancellables)
+
+        PlaybackSocket.shared.$isPlaying
+            .sink { [weak self] playing in
+                if self?.isPlaying != playing { self?.isPlaying = playing }
+            }
+            .store(in: &cancellables)
+    }
+
+    /// HTTP fallback used only while the socket is not connected.
     func refresh(_ device: Device) async {
         if deviceID != device.id {
             deviceID = device.id
             track = nil
             isPlaying = false
         }
-        guard device.isActive else {
-            if track != nil { track = nil }
-            return
-        }
+        guard device.isActive, !PlaybackSocket.shared.isConnected else { return }
 
         var newTrack = track
         var playing = isPlaying
@@ -60,12 +188,13 @@ final class MiniPlayerModel: ObservableObject {
         isBusy = true
         defer { isBusy = false }
 
-        // Show the change straight away; the refresh corrects it if Cider refused
+        // Show the change straight away; the socket (or a fallback refresh) corrects it
         isPlaying.toggle()
         let path = device.useV2 ? "playback/toggle" : "playback/playpause"
         _ = try? await device.sendRequest(endpoint: path, method: "POST")
-        try? await Task.sleep(for: .milliseconds(300))
-        await refresh(device)
+        if !PlaybackSocket.shared.isConnected {
+            await refresh(device)
+        }
     }
 
     func toggleFavourite(_ device: Device) async {
@@ -96,8 +225,10 @@ final class MiniPlayerModel: ObservableObject {
         defer { isBusy = false }
 
         _ = try? await device.sendRequest(endpoint: path, method: "POST")
-        try? await Task.sleep(for: .milliseconds(300))
-        await refresh(device)
+        // The socket pushes the new track; poll only if it isn't connected.
+        if !PlaybackSocket.shared.isConnected {
+            await refresh(device)
+        }
     }
 }
 
