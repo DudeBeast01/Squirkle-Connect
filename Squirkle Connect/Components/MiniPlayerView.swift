@@ -153,21 +153,27 @@ final class MiniPlayerModel: ObservableObject {
         var newTrack = track
         var playing = isPlaying
 
-        if let data = try? await device.sendRequest(endpoint: "playback/now-playing"),
+        // Both requests are independent, so run them together: the fallback
+        // then takes one round-trip instead of two.
+        let statePath = device.useV2 ? "playback/state" : "playback/is-playing"
+        async let nowPlayingReply = device.sendRequest(endpoint: "playback/now-playing")
+        async let stateReply = device.sendRequest(endpoint: statePath)
+
+        if let data = try? await nowPlayingReply,
            let dict = data as? [String: Any] {
             // v1 nests the track under "info"; v2 returns it directly
             newTrack = MiniTrack(info: dict["info"] as? [String: Any] ?? dict) ?? newTrack
         }
 
-        if device.useV2 {
-            // v2 has no playback/is-playing; the state endpoint is the equivalent
-            if let result = try? await device.sendRequest(endpoint: "playback/state"),
-               let state = (result as? [String: Any])?["state"] as? String {
-                playing = state == "playing"
+        if let result = try? await stateReply, let state = result as? [String: Any] {
+            if device.useV2 {
+                // v2 has no playback/is-playing; the state endpoint is the equivalent
+                if let value = state["state"] as? String {
+                    playing = value == "playing"
+                }
+            } else if let value = state["is_playing"] as? Int {
+                playing = value == 1
             }
-        } else if let result = try? await device.sendRequest(endpoint: "playback/is-playing"),
-                  let state = (result as? [String: Any])?["is_playing"] as? Int {
-            playing = state == 1
         }
 
         // The device may have been switched while waiting

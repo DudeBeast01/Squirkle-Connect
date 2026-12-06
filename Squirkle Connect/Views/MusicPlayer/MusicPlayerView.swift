@@ -1032,8 +1032,19 @@ struct MusicPlayerView: View {
     private func handleColors() async {
         var colors: [Color] = [Color.accentColor.opacity(0.2)]
 
-        if let artwork: UIImage = await self.loadArtwork() {
-            colors = artwork.dominantColors(count: 25)
+        // The artwork for this track was already downloaded to fill the player.
+        // Decode it from memory instead of fetching the same image again; fall
+        // back to the network only when there is nothing cached.
+        var artworkImage: UIImage? = nil
+        if let data = currentTrack?.artworkData, !data.isEmpty {
+            artworkImage = UIImage(data: data)
+        }
+        if artworkImage == nil {
+            artworkImage = await self.loadArtwork()
+        }
+
+        if let artworkImage {
+            colors = artworkImage.dominantColors(count: 25)
         }
 
         withAnimation(.linear(duration: 3.5)) {
