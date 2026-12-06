@@ -36,6 +36,8 @@ struct MusicPlayerView: View {
 
     // Playback Data
     @State private var isPlaying: Bool = false
+    /// Keeps the play/pause button on what was tapped until Cider agrees
+    @State private var playGuard = PlayStateGuard()
     @State private var repeatMode: RepeatMode = .none
     @State private var shuffleMode: ShuffleMode = .none
     @State private var isAutoPlaying: Bool = false
@@ -163,6 +165,12 @@ struct MusicPlayerView: View {
                 withAnimation {
                     isLoading = false
                 }
+            }
+        }
+        .onDisappear {
+            // The library covers the player without closing it, so only a real close ends the link
+            if !showingLibrary {
+                stopListening()
             }
         }
         .onChange(of: showingQueue) { _, newValue in
@@ -743,6 +751,9 @@ struct MusicPlayerView: View {
     // MARK: - Model
 
     func startListening() {
+        // Never leave an old connection running beside the new one
+        stopListening()
+
         debugLog("Attempting to connect to socket")
 		let socketURL = device.connectionMethod == .tunnel ? "https://\(device.host)" : "http://\(device.host):10767"
         manager = SocketManager(socketURL: URL(string: socketURL)!, config: [.log(false), .compress])
@@ -758,6 +769,7 @@ struct MusicPlayerView: View {
 
             Task {
                 await self.getCurrentTrack()
+                await self.getPlayState()
 
 
 //                AppDelegate.shared.scheduleAppRefresh()
@@ -791,7 +803,12 @@ struct MusicPlayerView: View {
                         if let info = playbackData["data"] as? [String: Any],
                            let isPlaying = info["isPlaying"] as? Int,
                            let currentPlaybackTime = info["currentPlaybackTime"] as? Double {
-                            self.isPlaying = isPlaying == 1 ? true : false
+                            // These arrive every moment, so one sent just before a tap
+                            // would otherwise flip the button back
+                            let reported = isPlaying == 1
+                            if self.playGuard.allows(reported) {
+                                self.isPlaying = reported
+                            }
                             if !self.stopTimeSlider {
                                 self.currentTime = currentPlaybackTime
                             }
@@ -805,13 +822,36 @@ struct MusicPlayerView: View {
 
     func stopListening() {
         debugLog("Disconnecting socket")
+        // The handlers hold on to this view, so they go too, or the old
+        // connection would keep reacting to Cider after the player has closed
+        socket?.removeAllHandlers()
         socket?.disconnect()
+        socket = nil
+        manager = nil
     }
 
     func initializePlayer() async {
         await getCurrentTrack()
+        await getPlayState()
         await getCurrentVolume()
         await fetchQueueItems()
+    }
+
+    /// Cider doesn't announce whether it is playing when the app connects, so ask once
+    func getPlayState() async {
+        let path: String = device.useV2 ? "playback/state" : "playback/is-playing"
+        guard let reply = (try? await sendRequest(endpoint: path)) as? [String: Any] else { return }
+
+        let reported: Bool?
+        if device.useV2 {
+            reported = (reply["state"] as? String).flatMap { PlayStateGuard.isPlaying(state: $0) }
+        } else {
+            reported = (reply["is_playing"] as? NSNumber)?.boolValue
+        }
+
+        if let reported, playGuard.allows(reported) {
+            self.isPlaying = reported
+        }
     }
 
     func refreshCurrentTrack() {
@@ -934,8 +974,11 @@ struct MusicPlayerView: View {
 
     private func setPlaybackStatus(_ info: [String: Any]) {
         debugLog("Setting playback status: \(info)")
-        if let state = info["state"] as? String {
-            self.isPlaying = (state == "playing")
+        // Loading, seeking and buffering are passing states: the button stays as it is
+        if let state = info["state"] as? String,
+           let reported = PlayStateGuard.isPlaying(state: state),
+           self.playGuard.allows(reported) {
+            self.isPlaying = reported
         }
     }
 
@@ -1013,10 +1056,10 @@ struct MusicPlayerView: View {
             self.currentTime = currentPlaybackTime
         }
 
-        self.isPlaying = false
+        // A new song doesn't change whether Cider is playing, so the button is left
+        // alone. It used to be reset to paused here, which flashed play on every skip.
 
         debugLog("Updated currentTrack: \(String(describing: self.currentTrack))")
-        debugLog("isPlaying: \(self.isPlaying)")
     }
 
     private func resetAVPlayer() async {
@@ -1136,9 +1179,10 @@ struct MusicPlayerView: View {
 
     func nextTrack() async {
         debugLog("Skipping to next track")
+        let before = currentTrack?.id
         do {
             _ = try await sendRequest(endpoint: "playback/next", method: "POST")
-            await getCurrentTrack() // Refresh track info after skipping
+            await refreshTrackIfNotPushed(since: before)
         } catch {
             handleError(error)
         }
@@ -1146,12 +1190,22 @@ struct MusicPlayerView: View {
 
     func previousTrack() async {
         debugLog("Going to previous track")
+        let before = currentTrack?.id
         do {
             _ = try await sendRequest(endpoint: "playback/previous", method: "POST")
-            await getCurrentTrack() // Refresh track info after going to previous track
+            await refreshTrackIfNotPushed(since: before)
         } catch {
             handleError(error)
         }
+    }
+
+    /// Cider pushes the new song over the socket. Asking for it the instant after a skip
+    /// can still return the old song, which flashed back on screen before the push
+    /// corrected it. So wait a moment, and only ask if the push never arrived.
+    private func refreshTrackIfNotPushed(since previousID: String?) async {
+        try? await Task.sleep(for: .milliseconds(400))
+        guard currentTrack?.id == previousID else { return }
+        await getCurrentTrack()
     }
 
     func seekToTime() async {
@@ -1208,8 +1262,13 @@ struct MusicPlayerView: View {
 
     func togglePlayPause() async {
         debugLog("Toggling play/pause")
+        let wanted = !isPlaying
+
+        // Show the change straight away and hold it until Cider agrees, so updates
+        // that were already on their way can't flip the button back and forth
+        playGuard.expect(wanted)
         withAnimation {
-            isPlaying.toggle() // Immediately update UI
+            isPlaying = wanted
         }
         do {
 			let path: String = device.useV2 ? "playback/toggle" : "playback/playpause"
@@ -1219,8 +1278,9 @@ struct MusicPlayerView: View {
                 ControlCenter.shared.reloadControls(ofKind: "com.dudebeast01.squirkleconnect.PlayPauseControl")
             }
         } catch {
-            // Revert the UI change if the server request failed
-            isPlaying.toggle()
+            // Cider never got it, so put the button back
+            playGuard.clear()
+            isPlaying = !wanted
             handleError(error)
         }
     }

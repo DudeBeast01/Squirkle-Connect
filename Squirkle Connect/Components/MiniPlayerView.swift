@@ -23,8 +23,28 @@ final class PlaybackSocket: ObservableObject {
     private var manager: SocketManager?
     private var socket: SocketIOClient?
     private var deviceID: UUID?
+    /// Keeps the play/pause button on what was tapped until Cider agrees
+    private let playGuard = PlayStateGuard()
 
     private init() {}
+
+    /// The play button was just tapped: show `playing` now, and ignore reports
+    /// that were already on their way until Cider catches up.
+    func expect(playing: Bool) {
+        playGuard.expect(playing)
+        isPlaying = playing
+    }
+
+    /// The tap never reached Cider, so go back to what it was.
+    func cancelExpectation(restoring playing: Bool) {
+        playGuard.clear()
+        isPlaying = playing
+    }
+
+    /// Whether a play state read some other way (an HTTP check) is current enough to show.
+    func allows(_ reported: Bool) -> Bool {
+        playGuard.allows(reported)
+    }
 
     /// Connects to `device`, replacing any previous connection.
     func start(_ device: Device) {
@@ -66,6 +86,7 @@ final class PlaybackSocket: ObservableObject {
         manager = nil
         deviceID = nil
         isConnected = false
+        playGuard.clear()
     }
 
     private func apply(type: String, info: [String: Any]) {
@@ -74,7 +95,8 @@ final class PlaybackSocket: ObservableObject {
             // A new track: everything about it is in this payload.
             guard let newTrack = MiniTrack(info: info) else { return }
             track = newTrack
-            isPlaying = false
+            // A new song doesn't change whether Cider is playing. Resetting the
+            // button to paused here made it flash play on every skip.
             if !newTrack.songID.isEmpty {
                 LastPlayed(songID: newTrack.songID, title: newTrack.title, artist: newTrack.artist, artworkURL: newTrack.artworkURL).save()
             }
@@ -86,9 +108,16 @@ final class PlaybackSocket: ObservableObject {
                 track = current
             }
         case "playbackStatus.playbackStateDidChange":
-            if let state = info["state"] as? String { isPlaying = state == "playing" }
+            // Loading, seeking and buffering are passing states: the button stays as it is
+            if let state = info["state"] as? String,
+               let playing = PlayStateGuard.isPlaying(state: state),
+               playGuard.allows(playing) {
+                isPlaying = playing
+            }
         case "playbackStatus.playbackTimeDidChange":
-            if let playing = (info["isPlaying"] as? NSNumber)?.boolValue { isPlaying = playing }
+            if let playing = (info["isPlaying"] as? NSNumber)?.boolValue, playGuard.allows(playing) {
+                isPlaying = playing
+            }
         default:
             break
         }
@@ -151,7 +180,8 @@ final class MiniPlayerModel: ObservableObject {
         guard device.isActive, !PlaybackSocket.shared.isConnected else { return }
 
         var newTrack = track
-        var playing = isPlaying
+        // Stays nil unless Cider actually answered, so a failed check changes nothing
+        var reported: Bool?
 
         // Both requests are independent, so run them together: the fallback
         // then takes one round-trip instead of two.
@@ -169,10 +199,10 @@ final class MiniPlayerModel: ObservableObject {
             if device.useV2 {
                 // v2 has no playback/is-playing; the state endpoint is the equivalent
                 if let value = state["state"] as? String {
-                    playing = value == "playing"
+                    reported = PlayStateGuard.isPlaying(state: value)
                 }
-            } else if let value = state["is_playing"] as? Int {
-                playing = value == 1
+            } else if let value = (state["is_playing"] as? NSNumber)?.boolValue {
+                reported = value
             }
         }
 
@@ -186,7 +216,10 @@ final class MiniPlayerModel: ObservableObject {
                 LastPlayed(songID: newTrack.songID, title: newTrack.title, artist: newTrack.artist, artworkURL: newTrack.artworkURL).save()
             }
         }
-        if isPlaying != playing { isPlaying = playing }
+        // A check made just after a tap can still see the old state, so it only counts once it is current
+        if let reported, PlaybackSocket.shared.allows(reported), isPlaying != reported {
+            isPlaying = reported
+        }
     }
 
     func togglePlay(_ device: Device) async {
@@ -194,11 +227,25 @@ final class MiniPlayerModel: ObservableObject {
         isBusy = true
         defer { isBusy = false }
 
-        // Show the change straight away; the socket (or a fallback refresh) corrects it
-        isPlaying.toggle()
+        // Show the change straight away and hold it until Cider agrees, so reports
+        // that were already on their way can't flip the button back and forth
+        let wanted = !isPlaying
+        isPlaying = wanted
+        PlaybackSocket.shared.expect(playing: wanted)
+
         let path = device.useV2 ? "playback/toggle" : "playback/playpause"
-        _ = try? await device.sendRequest(endpoint: path, method: "POST")
+        do {
+            _ = try await device.sendRequest(endpoint: path, method: "POST")
+        } catch {
+            // Cider never got it, so put the button back
+            PlaybackSocket.shared.cancelExpectation(restoring: !wanted)
+            isPlaying = !wanted
+            return
+        }
+
         if !PlaybackSocket.shared.isConnected {
+            // No live updates to confirm it, so check — after giving Cider a moment to change
+            try? await Task.sleep(for: .milliseconds(350))
             await refresh(device)
         }
     }
