@@ -112,9 +112,28 @@ struct PinnedGrid: View {
             let path = "/v1/me/library/pins?art[url]=f&include[library-artists]=catalog&fields[artists]=artwork,name&limit=25"
             let reply = try await device.runAppleMusicAPI(path: path, returnContent: false)
 
-            guard let body = (reply as? [String: Any])?["data"] as? [String: Any],
-                  let references = body["data"] as? [[String: Any]] else {
-                failure = "unexpected reply"
+            // Cider wraps Apple's reply in a few different ways, so look for the list wherever it is
+            let top = reply as? [String: Any]
+            var body: [String: Any] = [:]
+            var references: [[String: Any]]?
+
+            for candidate in [top, top?["data"] as? [String: Any], (top?["data"] as? [String: Any])?["data"] as? [String: Any]] {
+                guard let candidate else { continue }
+                if let list = candidate["data"] as? [[String: Any]] {
+                    body = candidate
+                    references = list
+                    break
+                }
+            }
+            if references == nil, let list = top?["data"] as? [[String: Any]] {
+                references = list
+            }
+
+            guard let references else {
+                let errors = (top?["errors"] as? [[String: Any]])?.first?["detail"] as? String
+                    ?? ((top?["data"] as? [String: Any])?["errors"] as? [[String: Any]])?.first?["detail"] as? String
+                let keys = (top?.keys.sorted().joined(separator: ", ")) ?? "none"
+                failure = errors ?? "unexpected reply (\(keys))"
                 return
             }
 
