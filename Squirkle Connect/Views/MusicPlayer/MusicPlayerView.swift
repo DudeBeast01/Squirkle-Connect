@@ -418,6 +418,12 @@ struct MusicPlayerView: View {
                 .clipShape(RoundedRectangle(cornerRadius: expandedView ? 10 : 2))
                 .aspectRatio(1.0, contentMode: .fit)
                 .shadow(radius: expandedView ? 10 : 0)
+                // Double-tap the big artwork to favourite, like Apple Music
+                .onTapGesture(count: 2) {
+                    guard expandedView else { return }
+                    Task { await self.toggleLike() }
+                }
+                .sensoryFeedback(.success, trigger: isLiked)
             }
         }
     }
