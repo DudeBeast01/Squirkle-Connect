@@ -20,15 +20,26 @@ struct LastPlayed: Codable, Equatable {
         UserDefaults.standard.removeObject(forKey: historyKey)
     }
 
+    /// Removes individual songs from the history list
+    static func removeHistory(at offsets: IndexSet) {
+        var songs = history()
+        songs.remove(atOffsets: offsets)
+        saveHistory(songs)
+    }
+
+    private static func saveHistory(_ songs: [LastPlayed]) {
+        if let data = try? JSONEncoder().encode(Array(songs.prefix(50))) {
+            UserDefaults.standard.set(data, forKey: historyKey)
+        }
+    }
+
     /// Keeps the 50 most recent songs, each listed once
     private func addToHistory() {
         var songs = Self.history()
         guard songs.first?.songID != songID else { return }
         songs.removeAll { $0.songID == songID }
         songs.insert(self, at: 0)
-        if let data = try? JSONEncoder().encode(Array(songs.prefix(50))) {
-            UserDefaults.standard.set(data, forKey: Self.historyKey)
-        }
+        Self.saveHistory(songs)
     }
 
     static func load() -> LastPlayed? {

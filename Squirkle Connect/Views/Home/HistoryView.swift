@@ -37,6 +37,10 @@ struct HistoryView: View {
                 }
                 .tint(.primary)
             }
+            .onDelete { offsets in
+                LastPlayed.removeHistory(at: offsets)
+                songs.remove(atOffsets: offsets)
+            }
         }
         .overlay {
             if songs.isEmpty {
