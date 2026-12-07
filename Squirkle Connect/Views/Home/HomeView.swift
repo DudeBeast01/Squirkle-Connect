@@ -28,6 +28,7 @@ struct HomeView: View {
     @AppStorage("showLyricsPanel") private var showLyricsPanel: Bool = false
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.scenePhase) private var scenePhase
+    @State private var surpriseFailed: Bool = false
 
     enum HomeTab: String, Hashable {
         case library
@@ -259,24 +260,48 @@ struct HomeView: View {
         .refreshable {
             await refreshHome()
         }
+        .alert("Couldn't Surprise You", isPresented: $surpriseFailed) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Cider didn't play a song from your library. Make sure it's open and your library has songs.")
+        }
     }
 
     /// Plays a random song from the library
     @MainActor
     private func surpriseMe(_ device: Device) async -> Bool {
         do {
+            // The song count isn't always sent, so fall back to counting pages
             let first = try await device.runAppleMusicAPI(path: "/v1/me/library/songs?limit=1", returnContent: false)
-            let total = (((first as? [String: Any])?["data"] as? [String: Any])?["meta"] as? [String: Any])?["total"] as? Int
-                ?? ((first as? [String: Any])?["meta"] as? [String: Any])?["total"] as? Int ?? 0
-            guard total > 0 else { return false }
+            let top = first as? [String: Any]
+            var total = ((top?["data"] as? [String: Any])?["meta"] as? [String: Any])?["total"] as? Int
+                ?? (top?["meta"] as? [String: Any])?["total"] as? Int
+                ?? 0
+
+            if total == 0 {
+                var offset = 0
+                while offset < 20_000 {
+                    let page = try await device.runAppleMusicAPI(path: "/v1/me/library/songs?limit=100&offset=\(offset)")
+                    let count = (page as? [[String: Any]])?.count ?? 0
+                    offset += count
+                    if count < 100 { break }
+                }
+                total = offset
+            }
+            guard total > 0 else { surpriseFailed = true; return false }
 
             let pick = try await device.runAppleMusicAPI(path: "/v1/me/library/songs?limit=1&offset=\(Int.random(in: 0..<total))")
-            guard let id = (pick as? [[String: Any]])?.first?["id"] as? String else { return false }
+            guard let song = (pick as? [[String: Any]])?.first, let id = song["id"] as? String else {
+                surpriseFailed = true
+                return false
+            }
 
             let endpoint = device.useV2 ? "playback/play-href" : "playback/play-item-href"
-            _ = try await device.sendRequest(endpoint: endpoint, method: "POST", body: ["href": "/v1/me/library/songs/\(id)"])
+            let href = song["href"] as? String ?? "/v1/me/library/songs/\(id)"
+            _ = try await device.sendRequest(endpoint: endpoint, method: "POST", body: ["href": href])
             return true
         } catch {
+            surpriseFailed = true
             return false
         }
     }
