@@ -12,6 +12,7 @@ struct SettingsView: View {
     @AppStorage("requireBiometricLock") private var requireBiometricLock: Bool = false
     @AppStorage(LockScreenStyle.enabledKey) private var liveActivities: Bool = true
     @AppStorage(LockScreenStyle.styleKey) private var lockScreenStyle: String = LockScreenStyle.system.rawValue
+    @AppStorage("appAppearance") private var appearance: String = "system"
 
     @AppStorage(VolumeButtons.enabledKey) private var volumeButtons: Bool = false
 
@@ -25,6 +26,19 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             List {
+                Section {
+                    Picker("Appearance", selection: $appearance) {
+                        Text("System").tag("system")
+                        Text("Light").tag("light")
+                        Text("Dark").tag("dark")
+                    }
+                    .pickerStyle(.segmented)
+                } header: {
+                    Text("Display")
+                } footer: {
+                    Text("The player always stays dark to match its artwork backdrop.")
+                }
+
                 Section(header: Text("Feedback")) {
                     Button {
                         if let url = URL(string: "https://github.com/DudeBeast01/Squirkle-Connect/issues/new") {

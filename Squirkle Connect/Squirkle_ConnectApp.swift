@@ -16,6 +16,17 @@ struct Squirkle_ConnectApp: App {
 
     @Environment(\.scenePhase) private var scenePhase
 
+    /// User-chosen appearance: system, light or dark
+    @AppStorage("appAppearance") private var appearance: String = "system"
+
+    private var appearanceOverride: ColorScheme? {
+        switch appearance {
+            case "light": return .light
+            case "dark": return .dark
+            default: return nil
+        }
+    }
+
     init() {
         // AsyncImage uses the shared cache; the default is too small for artwork
         URLCache.shared = URLCache(memoryCapacity: 50_000_000, diskCapacity: 200_000_000)
@@ -36,6 +47,7 @@ struct Squirkle_ConnectApp: App {
 				SystemNowPlaying.shared.resume()
 				VolumeButtons.shared.update()
 			}
+			.preferredColorScheme(appearanceOverride)
 			// Leaving the app: widgets should show what was just playing
 			.onChange(of: scenePhase) { _, phase in
 				VolumeButtons.shared.update(appActive: phase == .active)
