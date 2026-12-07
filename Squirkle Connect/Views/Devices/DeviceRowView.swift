@@ -48,6 +48,14 @@ struct DeviceRowView: View {
                     .padding(.trailing, 8)
             }
 
+            // Round-trip time to this Cider, once it has been measured
+            if deviceDetails, device.isActive, let latency = device.latency {
+                Text("\(latency) ms")
+                    .font(.caption2.monospacedDigit())
+                    .foregroundStyle(.secondary)
+                    .padding(.trailing, 4)
+            }
+
             StatusIndicator(status: self.status)
         }
         .padding(.vertical, 8)

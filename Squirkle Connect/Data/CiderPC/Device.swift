@@ -20,6 +20,8 @@ class Device: Identifiable, Codable, ObservableObject, Hashable {
 
     @Published var isActive: Bool = false
     @Published var isRefreshing: Bool = false
+    /// Last round-trip time to this Cider in milliseconds, nil when offline
+    @Published var latency: Int? = nil
 	@Published var client: CiderClient? = nil
 
 	var useV2: Bool {

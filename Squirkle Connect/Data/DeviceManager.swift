@@ -66,15 +66,20 @@ class DeviceManager: ObservableObject {
         request.addValue(device.token, forHTTPHeaderField: "apptoken")
         request.timeoutInterval = 8
 
+        let started = Date()
         if let activity = try? await Network.apiSession.data(for: request),
            let httpurl: HTTPURLResponse = activity.1 as? HTTPURLResponse {
+            let milliseconds = Int(Date().timeIntervalSince(started) * 1000)
             await MainActor.run {
                 let online = httpurl.statusCode == 200
                 if device.isActive != online { device.isActive = online }
+                // Round-trip time, shown in the device row when details are on
+                device.latency = online ? milliseconds : nil
             }
         } else {
             await MainActor.run {
                 if device.isActive { device.isActive = false }
+                device.latency = nil
             }
         }
     }
