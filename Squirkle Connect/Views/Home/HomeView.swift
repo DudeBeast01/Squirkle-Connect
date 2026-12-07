@@ -28,6 +28,8 @@ struct HomeView: View {
     @AppStorage("showLyricsPanel") private var showLyricsPanel: Bool = false
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.scenePhase) private var scenePhase
+    /// Ticked by the refresh loop so the greeting's clock stays current
+    @State private var now: Date = .now
 
     enum HomeTab: String, Hashable {
         case library
@@ -37,14 +39,18 @@ struct HomeView: View {
     }
 
     private var greeting: String {
-        switch Calendar.current.component(.hour, from: Date()) {
+        let hour = Calendar.current.component(.hour, from: now)
+        let hello: String
+        switch hour {
             case 5..<12:
-                return "Good morning"
+                hello = "Good morning"
             case 12..<18:
-                return "Good afternoon"
+                hello = "Good afternoon"
             default:
-                return "Good evening"
+                hello = "Good evening"
         }
+        // Shows the time next to the greeting, refreshed by the loop below
+        return "\(hello) · \(now.formatted(date: .omitted, time: .shortened))"
     }
 
     var body: some View {
@@ -83,6 +89,7 @@ struct HomeView: View {
                     }
                     Task { await deviceManager.checkDeviceActivity(device) }
                 }
+                now = .now
                 try? await Task.sleep(for: .seconds(max(refreshInterval, 1)))
             }
         }
