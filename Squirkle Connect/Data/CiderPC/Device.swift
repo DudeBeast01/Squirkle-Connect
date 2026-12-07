@@ -128,6 +128,24 @@ class Device: Identifiable, Codable, ObservableObject, Hashable {
 				return "http://\(host):10767"
         }
     }
+
+    /// A copy of this device under a new display name. Devices are saved as
+    /// values, so renaming means replacing the stored entry.
+    func renamed(_ name: String) -> Device {
+        Device(
+            id: id,
+            host: host,
+            token: token,
+            friendlyName: name,
+            creationTime: creationTime,
+            version: version,
+            platform: platform,
+            backend: backend,
+            connectionMethod: connectionMethod,
+            isActive: isActive,
+            os: os
+        )
+    }
 }
 
 extension String {
