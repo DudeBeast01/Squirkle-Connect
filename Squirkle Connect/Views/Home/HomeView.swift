@@ -4,6 +4,8 @@ import SwiftUI
 struct HomeView: View {
     /// Opens the app settings sheet, owned by `ContentView`
     var onSettings: () -> Void = {}
+    /// Search term sent by `squirkle://search?q=`
+    var searchRequest: SearchRequest? = nil
 
     @ObservedObject private var deviceManager: DeviceManager = .shared
 
@@ -21,6 +23,8 @@ struct HomeView: View {
     /// Bumped by pull to refresh so the music rows reload too
     @State private var feedReloadToken: Int = 0
     @State private var selectedTab: HomeTab = .home
+    /// Deep-linked search term, handed to the Search tab
+    @State private var searchSeed: SearchRequest? = nil
     @StateObject private var miniPlayer = MiniPlayerModel()
     /// Read once, so it stays what was playing the last time the app was used
     @State private var lastSession: LastPlayed? = LastPlayed.load()
@@ -70,6 +74,12 @@ struct HomeView: View {
             MusicPlayerView(device: device)
                 .tint(Color.cider)
         }
+        // A deep-linked search switches to the Search tab and seeds its field
+        .onChange(of: searchRequest) { _, newValue in
+            guard let newValue else { return }
+            searchSeed = newValue
+            selectedTab = .search
+        }
         // The loop stops when Home is no longer visible. Checks already running are
         // left to finish, as a cancelled request would show the device as offline.
         .task {
@@ -115,7 +125,7 @@ struct HomeView: View {
 
             Tab("Search", systemImage: "magnifyingglass", value: HomeTab.search) {
                 tabStack(device, title: "Search") {
-                    SongSearchView(device: device)
+                    SongSearchView(device: device, seed: searchSeed)
                 }
             }
         }

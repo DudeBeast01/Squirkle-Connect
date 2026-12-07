@@ -12,6 +12,8 @@ struct ContentView: View {
     @StateObject private var prompt: AppPrompt = .shared
 
     @State private var updatePopup: Bool = false
+    /// Search term sent by `squirkle://search?q=`
+    @State private var searchRequest: SearchRequest? = nil
 
     @AppStorage("requireBiometricLock") private var requireBiometricLock: Bool = false
     @State private var isUnlocked: Bool = false
@@ -28,7 +30,7 @@ struct ContentView: View {
         ZStack {
             HomeView(onSettings: {
                 self.showingSettings.toggle()
-            })
+            }, searchRequest: searchRequest)
 
             if !isGlass {
                 if AppPrompt.shared.showingPrompt == .newDevice {
@@ -98,7 +100,8 @@ struct ContentView: View {
     }
 
     /// Handles links from Shortcuts, NFC tags or other apps, on the picked computer:
-    /// `squirkle://play?href=...`, `squirkle://toggle`, `squirkle://next` and `squirkle://previous`
+    /// `squirkle://play?href=...`, `squirkle://toggle`, `squirkle://next`,
+    /// `squirkle://previous` and `squirkle://search?q=...`
     private func handle(_ url: URL) {
         let devices = DeviceManager.shared.devices
         let picked = UserDefaults.standard.string(forKey: "homeDeviceID")
@@ -106,13 +109,23 @@ struct ContentView: View {
               let command = url.host?.lowercased(),
               let device = devices.first(where: { $0.id.uuidString == picked }) ?? devices.first else { return }
 
+        let components = URLComponents(url: url, resolvingAgainstBaseURL: false)
+
+        // Search opens the Search tab instead of sending a playback command
+        if command == "search" {
+            let term = components?.queryItems?.first(where: { $0.name == "q" })?.value?
+                .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            guard !term.isEmpty else { return }
+            searchRequest = SearchRequest(query: term)
+            return
+        }
+
         let path: String
         var body: [String: Any]? = nil
 
         switch command {
             case "play":
-                guard let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
-                      let href = components.queryItems?.first(where: { $0.name == "href" })?.value else { return }
+                guard let href = components?.queryItems?.first(where: { $0.name == "href" })?.value else { return }
                 path = device.useV2 ? "playback/play-href" : "playback/play-item-href"
                 body = ["href": href]
             case "toggle":
