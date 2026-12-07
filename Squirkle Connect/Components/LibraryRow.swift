@@ -29,24 +29,9 @@ struct LibraryRow: View {
 
     var body: some View {
         VStack(alignment: .leading) {
-            AsyncImage(url: URL(string: artwork)) { image in
-                image
-                    .resizable()
-                    .frame(width: self.width, height: self.width)
-                    .clipShape(RoundedRectangle(cornerRadius: 7))
-            } placeholder: {
-                ZStack {
-                    ProgressView()
-                        .progressViewStyle(.circular)
-                        .zIndex(20)
-
-                    Rectangle()
-                        .fill(Color.gray)
-                        .clipShape(RoundedRectangle(cornerRadius: 7))
-                        .zIndex(10)
-                }
+            ArtworkImage(url: URL(string: artwork), pointSize: self.width)
                 .frame(width: self.width, height: self.width)
-            }
+                .clipShape(RoundedRectangle(cornerRadius: 7))
 
             Text(title)
                 .lineLimit(1)

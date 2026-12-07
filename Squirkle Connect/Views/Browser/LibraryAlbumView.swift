@@ -9,12 +9,15 @@ struct LibraryAlbumView: View {
     @State var album: LibraryAlbum
 
     @State private var isLoading: Bool = true
+    /// Coming back to this screen keeps what is already loaded, instead of loading it again
+    @State private var hasLoaded: Bool = false
 
     @State private var multiDisc: Bool = false
     @State private var releaseDate: Date? = nil
 
     @State private var player: AVPlayer? = nil
     @State private var videoURL: URL? = nil
+    @State private var loopObserver: NSObjectProtocol? = nil
 
     @State private var sharingTrack: LibraryTrack? = nil
     @State private var sharingImage: UIImage? = nil
@@ -119,18 +122,45 @@ struct LibraryAlbumView: View {
         .navigationTitle(Text(album.title))
         .navigationBarTitleDisplayMode(.inline)
         .task {
-            defer { self.isLoading = false }
+            guard !self.hasLoaded else { return }
 
-            let amData: (URL?, Track.AudioType) = await self.album.getAnimatedCover(using: device, size: .tall)
+            // The cover video and the tracks don't depend on each other, so ask for both
+            // at once. The page waits for both, so the header doesn't change under the list.
+            async let cover = self.album.getAnimatedCover(using: device, size: .tall)
+            let tracks = await self.getTracks(from: self.album)
+            let amData: (URL?, Track.AudioType) = await cover
+            guard !Task.isCancelled else { return }
+
             self.videoURL = amData.0
             self.album.audioType = amData.1
-
-            self.album.tracks = await self.getTracks(from: self.album)
+            self.album.tracks = tracks
             self.setupPlayer()
 
-            if let last = self.album.tracks?.map({ $0.discNumber }).last {
+            if let last = tracks.last?.discNumber {
                 self.multiDisc = last > 1
             }
+
+            // An empty result is most likely a failed request, so leave it to try again
+            self.hasLoaded = !tracks.isEmpty
+            self.isLoading = false
+
+            // Only unreleased albums need this, and it shouldn't hold up the track list
+            if tracks.contains(where: { $0.catalogId == "[UNKNOWN]" }),
+               let available = tracks.first(where: { $0.catalogId != "[UNKNOWN]" }) {
+                await self.getAlbum(using: available)
+            }
+        }
+        .onAppear {
+            // Coming back to the screen: pick the cover video up again
+            if let player {
+                self.loop(player)
+                player.play()
+            }
+        }
+        .onDisappear {
+            // The video would otherwise keep decoding behind whatever is open next
+            player?.pause()
+            self.stopLooping()
         }
         .sheet(item: $sharingTrack) { t in
             ActivityViewController(item: .track(track: .init(from: t)))
@@ -166,24 +196,9 @@ struct LibraryAlbumView: View {
                         .padding(.vertical, 25.0)
                     }
             } else {
-                AsyncImage(url: URL(string: album.artwork)) { image in
-                    image
-                        .resizable()
-                        .frame(width: 220, height: 220)
-                        .clipShape(RoundedRectangle(cornerRadius: 7))
-                } placeholder: {
-                    ZStack {
-                        ProgressView()
-                            .progressViewStyle(.circular)
-                            .zIndex(20)
-
-                        Rectangle()
-                            .fill(Color.gray)
-                            .clipShape(RoundedRectangle(cornerRadius: 7))
-                            .zIndex(10)
-                    }
-                    .frame(width: 220, height: 220)
-                }
+                ArtworkImage(url: URL(string: album.artwork), pointSize: 220)
+                .frame(width: 220, height: 220)
+                .clipShape(RoundedRectangle(cornerRadius: 7))
                 .contextMenu {
                     Button {
                         Task {
@@ -263,18 +278,38 @@ struct LibraryAlbumView: View {
         let newPlayer = AVPlayer(url: videoURL)
         self.player = newPlayer
 
-        NotificationCenter.default.addObserver(forName: AVPlayerItem.didPlayToEndTimeNotification, object: newPlayer.currentItem, queue: .main) { _ in
-            newPlayer.seek(to: .zero)
-            newPlayer.play()
-        }
-
+        self.loop(newPlayer)
         newPlayer.play()
+    }
+
+    /// Restarts the cover video when it ends. The player is only held weakly, so leaving
+    /// the album lets it go, instead of it playing on in the background for good.
+    private func loop(_ player: AVPlayer) {
+        self.stopLooping()
+
+        self.loopObserver = NotificationCenter.default.addObserver(
+            forName: AVPlayerItem.didPlayToEndTimeNotification,
+            object: player.currentItem,
+            queue: .main
+        ) { [weak player] _ in
+            player?.seek(to: .zero)
+            player?.play()
+        }
+    }
+
+    private func stopLooping() {
+        if let loopObserver {
+            NotificationCenter.default.removeObserver(loopObserver)
+            self.loopObserver = nil
+        }
     }
 }
 
 extension UIImage: @retroactive Identifiable {
-    public var id: UUID {
-        UUID()
+    /// Stays the same for as long as the image exists. A new value on every read made a
+    /// sheet shown for an image think it had a different image each time the view redrew.
+    public var id: ObjectIdentifier {
+        ObjectIdentifier(self)
     }
 }
 
@@ -337,12 +372,6 @@ extension LibraryAlbumView {
             if let arrayd = data as? [[String: Any]] {
                 for l in arrayd {
                     libraries.append(.init(data: l, from: album))
-                }
-            }
-
-            if libraries.contains(where: { $0.catalogId == "[UNKNOWN]" }) {
-                if let available: LibraryTrack = libraries.first(where: { $0.catalogId != "[UNKNOWN]"}) {
-                    await self.getAlbum(using: available)
                 }
             }
 

@@ -82,9 +82,7 @@ struct RadioView: View {
             Task { await play(station) }
         } label: {
             VStack(alignment: .leading, spacing: 4) {
-                AsyncImage(url: station.artworkURL) { image in
-                    image.resizable().scaledToFill()
-                } placeholder: {
+                ArtworkImage(url: station.artworkURL, pointSize: side) {
                     Color.secondary.opacity(0.2)
                 }
                 .frame(width: side, height: side)

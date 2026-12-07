@@ -22,9 +22,7 @@ struct HistoryView: View {
                     }
                 } label: {
                     HStack(spacing: 12) {
-                        AsyncImage(url: song.artworkURL) { image in
-                            image.resizable().scaledToFill()
-                        } placeholder: {
+                        ArtworkImage(url: song.artworkURL, pointSize: 44) {
                             Color.secondary.opacity(0.2)
                         }
                         .frame(width: 44, height: 44)

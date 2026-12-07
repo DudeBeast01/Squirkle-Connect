@@ -18,25 +18,10 @@ struct LibraryTrackRow: View {
     var body: some View {
         HStack {
             if showCover {
-                AsyncImage(url: URL(string: track.artwork)) { image in
-                    image
-                        .resizable()
-                        .frame(width: self.coverSize, height: self.coverSize)
-                        .clipShape(RoundedRectangle(cornerRadius: 7))
-                } placeholder: {
-                    ZStack {
-                        ProgressView()
-                            .progressViewStyle(.circular)
-                            .zIndex(20)
-
-                        Rectangle()
-                            .fill(Color.gray)
-                            .clipShape(RoundedRectangle(cornerRadius: 7))
-                            .zIndex(10)
-                    }
+                ArtworkImage(url: URL(string: track.artwork), pointSize: self.coverSize)
                     .frame(width: self.coverSize, height: self.coverSize)
-                }
-                .padding(.trailing)
+                    .clipShape(RoundedRectangle(cornerRadius: 7))
+                    .padding(.trailing)
             } else {
                 Text(number, format: .number)
                     .font(.callout)

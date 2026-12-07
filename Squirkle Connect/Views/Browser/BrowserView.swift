@@ -9,10 +9,18 @@ struct BrowserView: View {
     /// When embedded in another navigation stack, skip the wrapper and close button
     var embedded: Bool = false
 
+    /// Apple sends recently added items ten at a time
+    private static let pageSize: Int = 10
+    /// The next page is requested while this many rows are left, so it has arrived
+    /// by the time the end is reached instead of the list stalling there.
+    private static let prefetchDistance: Int = 6
+
     @State private var isLoading: Bool = true
     @State private var isLoadingMore: Bool = false
     @State private var canLoadMore: Bool = true
-    @State private var offset: Int = 10
+    @State private var offset: Int = 0
+    /// Coming back from an album keeps the list and its scroll position, instead of loading it again
+    @State private var hasLoaded: Bool = false
 
     @State private var elms: [LibraryElement] = []
 
@@ -27,21 +35,14 @@ struct BrowserView: View {
     ]
 
     var body: some View {
-        ZStack {
-            if isLoading {
-                ProgressView()
-                    .progressViewStyle(.circular)
-            } else {
-                library
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+        // The page is on screen straight away: the pins and tabs start loading with the
+        // first page, and don't wait for it and then push everything down.
+        library
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Color(uiColor: UIColor.systemBackground))
+            .task {
+                await self.loadFirstPage()
             }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color(uiColor: UIColor.systemBackground))
-        .task {
-            defer { self.isLoading = false }
-            self.elms = await self.getLibrary()
-        }
     }
 
     var library: some View {
@@ -76,35 +77,49 @@ struct BrowserView: View {
             tabs
             Divider()
 
-            LazyVGrid(columns: columns, alignment: .center) {
-                ForEach(self.elms) { elm in
-                    NavigationLink {
-                        destination(for: elm)
-                    } label: {
-                        switch elm {
-                            case .album(let a):
-                                LibraryRow(from: a)
-                            case .playlist(let p):
-                                LibraryRow(from: p)
-                            default:
-                                EmptyView()
-                        }
-
-                    }
-                    .buttonStyle(PlainButtonStyle())
-                    .onAppear {
-                        // Reached the end of the loaded rows: fetch the next page
-                        if elm.id == self.elms.last?.id {
-                            Task { await self.loadMore() }
-                        }
-                    }
-                }
-            }
-
-            if self.isLoadingMore {
+            if self.isLoading {
                 ProgressView()
                     .progressViewStyle(.circular)
-                    .padding(.vertical, 15.0)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 40.0)
+            } else {
+                grid
+            }
+
+            // Space is kept for the spinner, so it appearing never moves the list
+            if self.canLoadMore && !self.isLoading {
+                Color.clear
+                    .frame(height: 50.0)
+                    .overlay {
+                        if self.isLoadingMore {
+                            ProgressView()
+                                .progressViewStyle(.circular)
+                        }
+                    }
+            }
+        }
+    }
+
+    private var grid: some View {
+        LazyVGrid(columns: columns, alignment: .center) {
+            ForEach(self.elms) { elm in
+                NavigationLink {
+                    destination(for: elm)
+                } label: {
+                    switch elm {
+                        case .album(let a):
+                            LibraryRow(from: a)
+                        case .playlist(let p):
+                            LibraryRow(from: p)
+                        default:
+                            EmptyView()
+                    }
+
+                }
+                .buttonStyle(PlainButtonStyle())
+                .onAppear {
+                    loadMoreIfNeeded(elm)
+                }
             }
         }
     }
@@ -126,6 +141,11 @@ struct BrowserView: View {
             }
         }
         .environmentObject(device)
+    }
+
+    private func loadMoreIfNeeded(_ elm: LibraryElement) {
+        guard self.elms.suffix(Self.prefetchDistance).contains(where: { $0.id == elm.id }) else { return }
+        Task { await self.loadMore() }
     }
 
     @ViewBuilder
@@ -171,42 +191,65 @@ struct BrowserView: View {
 
 extension BrowserView {
     @MainActor
-    func loadMore() async {
-        guard !self.isLoadingMore, self.canLoadMore else { return }
+    func loadFirstPage() async {
+        guard !self.hasLoaded else { return }
 
-        self.isLoadingMore = true
-        let more = await self.getLibrary(offset: self.offset)
-        if more.isEmpty {
-            self.canLoadMore = false
-        } else {
-            self.elms.append(contentsOf: more)
-            self.offset += 10
-        }
-        self.isLoadingMore = false
-    }
-
-    func getLibrary(offset: Int = 0) async -> [LibraryElement] {
         do {
-            let data = try await device.runAppleMusicAPI(path: "/v1/me/library/recently-added?offset=\(offset)")
-            var libraries: [LibraryElement] = []
+            let page = try await self.getLibrary(offset: 0)
+            guard !Task.isCancelled else { return }
 
-            if let arrayd = data as? [[String: Any]] {
-                for l in arrayd {
-                    let type: String = (l["type"] as? String ?? "[UNKNOWN]")
-                    if type == "library-albums" {
-                        libraries.append(.album(.init(data: l)))
-                    } else if type == "library-playlists" {
-                        libraries.append(.playlist(.init(data: l)))
-                    }
-                }
-            }
-
-            return libraries
+            self.elms = page
+            self.offset = Self.pageSize
+            self.canLoadMore = !page.isEmpty
+            self.hasLoaded = true
         } catch {
+            // Not marked as loaded, so coming back to this page tries again
             debugLog("Error getting library: \(error)")
         }
 
-        return []
+        if !Task.isCancelled {
+            self.isLoading = false
+        }
+    }
+
+    @MainActor
+    func loadMore() async {
+        guard self.hasLoaded, !self.isLoadingMore, self.canLoadMore else { return }
+
+        self.isLoadingMore = true
+        defer { self.isLoadingMore = false }
+
+        do {
+            let more = try await self.getLibrary(offset: self.offset)
+            if more.isEmpty {
+                self.canLoadMore = false
+            } else {
+                // A library that changes while browsing can repeat a row, and a
+                // repeated ID makes a lazy grid jump and reuse the wrong views
+                var known = Set(self.elms.map(\.id))
+                self.elms.append(contentsOf: more.filter { known.insert($0.id).inserted })
+                self.offset += Self.pageSize
+            }
+        } catch {
+            // The list can still be paged: reaching the last rows again tries once more
+            debugLog("Error loading more: \(error)")
+        }
+    }
+
+    func getLibrary(offset: Int) async throws -> [LibraryElement] {
+        let data = try await device.runAppleMusicAPI(path: "/v1/me/library/recently-added?offset=\(offset)")
+        guard let arrayd = data as? [[String: Any]] else { return [] }
+
+        var libraries: [LibraryElement] = []
+        for l in arrayd {
+            let type: String = (l["type"] as? String ?? "[UNKNOWN]")
+            if type == "library-albums" {
+                libraries.append(.album(.init(data: l)))
+            } else if type == "library-playlists" {
+                libraries.append(.playlist(.init(data: l)))
+            }
+        }
+
+        return libraries
     }
 }
-

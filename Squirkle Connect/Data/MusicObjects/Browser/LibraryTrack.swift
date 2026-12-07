@@ -40,17 +40,18 @@ struct LibraryTrack: Identifiable, Hashable {
     }
 
     init(data: [String: Any], from album: LibraryAlbum? = nil) {
-        let attributes: [String: Any] = data["attributes"] as! [String: Any]
+        let attributes: [String: Any] = data["attributes"] as? [String: Any] ?? [:]
         let playParams: [String: Any]? = attributes["playParams"] as? [String: Any]
-    
+
         self.album = album
 
-        self.id = data["id"] as! String
-        self.name = attributes["name"] as! String
-        self.artist = attributes["artistName"] as! String
+        self.id = data["id"] as? String ?? UUID().uuidString
+        self.name = attributes["name"] as? String ?? "Unknown Song"
+        self.artist = attributes["artistName"] as? String ?? "Unknown Artist"
 
-        self.discNumber = attributes["discNumber"] as! Int
-        self.trackNumber = attributes["trackNumber"] as! Int
+        // Uploaded and local files often come without disc or track numbers
+        self.discNumber = attributes["discNumber"] as? Int ?? 1
+        self.trackNumber = attributes["trackNumber"] as? Int ?? 0
 
         if let playParams {
             self.catalogId = (playParams["catalogId"] as? String) ?? "[LOCAL]"
@@ -58,14 +59,6 @@ struct LibraryTrack: Identifiable, Hashable {
             self.catalogId = "[UNKNOWN]"
         }
 
-        if let artwork: [String: Any] = attributes["artwork"] as? [String: Any] {
-            if let w = artwork["width"] as? Int {
-                self.artwork = (artwork["url"] as! String).replacing(/\{(w|h)\}/, with: "\(w)")
-            } else {
-                self.artwork = (artwork["url"] as! String).replacing(/\{(w|h)\}/, with: "\(700)")
-            }
-        } else {
-            self.artwork = "[NONE]"
-        }
+        self.artwork = LibraryArtwork.url(from: attributes, missing: "[NONE]")
     }
 }

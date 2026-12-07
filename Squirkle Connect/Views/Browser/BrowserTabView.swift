@@ -7,12 +7,20 @@ struct BrowserTabView: View {
 
     let tab: BrowserTab
 
+    /// Rows asked for at a time. Apple allows up to 100 for library lists.
+    private static let pageSize: Int = 30
+    /// The next page is requested while this many rows are left, so it has arrived
+    /// by the time the end is reached instead of the list stalling there.
+    private static let prefetchDistance: Int = 8
+
     @State private var elms: [LibraryElement] = []
-    @State private var offset: Int = 10
+    @State private var offset: Int = 0
 
     @State private var isLoading: Bool = true
     @State private var isLoadingMore: Bool = false
     @State private var canLoadMore: Bool = true
+    /// Coming back from an album keeps the list and its scroll position, instead of loading it again
+    @State private var hasLoaded: Bool = false
 
     private let columns = UserDevice.shared.isPad ? [
         GridItem(.flexible()),
@@ -40,8 +48,7 @@ struct BrowserTabView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color(uiColor: UIColor.systemBackground))
         .task {
-            defer { self.isLoading = false }
-            self.elms = await self.getLibrary()
+            await self.loadFirstPage()
         }
     }
 
@@ -56,10 +63,16 @@ struct BrowserTabView: View {
                     artists
             }
 
-            if self.isLoadingMore {
-                ProgressView()
-                    .progressViewStyle(.circular)
-                    .padding(.vertical, 15.0)
+            // Space is kept for the spinner, so it appearing never moves the list
+            if self.canLoadMore {
+                Color.clear
+                    .frame(height: 50.0)
+                    .overlay {
+                        if self.isLoadingMore {
+                            ProgressView()
+                                .progressViewStyle(.circular)
+                        }
+                    }
             }
         }
         .navigationTitle(Text(tab.localized))
@@ -121,15 +134,9 @@ struct BrowserTabView: View {
                             .environmentObject(device)
                     } label: {
                         HStack(spacing: 12) {
-                            AsyncImage(url: URL(string: artist.artwork)) { image in
-                                image
-                                    .resizable()
-                                    .scaledToFill()
-                            } placeholder: {
-                                Color.secondary.opacity(0.2)
-                            }
-                            .frame(width: 50, height: 50)
-                            .clipShape(Circle())
+                            ArtworkImage(url: URL(string: artist.artwork), pointSize: 50, symbol: "person.fill")
+                                .frame(width: 50, height: 50)
+                                .clipShape(Circle())
 
                             Text(artist.name)
                                 .font(.body)
@@ -171,26 +178,56 @@ struct BrowserTabView: View {
     }
 
     private func loadMoreIfNeeded(_ elm: LibraryElement) {
-        // Reached the end of the loaded rows: fetch the next page
-        guard elm.id == self.elms.last?.id else { return }
+        guard self.elms.suffix(Self.prefetchDistance).contains(where: { $0.id == elm.id }) else { return }
         Task { await self.loadMore() }
     }
 }
 
 extension BrowserTabView {
     @MainActor
+    func loadFirstPage() async {
+        guard !self.hasLoaded else { return }
+
+        do {
+            let page = try await self.getLibrary(limit: Self.pageSize, offset: 0)
+            guard !Task.isCancelled else { return }
+
+            self.elms = page
+            self.offset = Self.pageSize
+            self.canLoadMore = !page.isEmpty
+            self.hasLoaded = true
+        } catch {
+            // Not marked as loaded, so coming back to this tab tries again
+            debugLog("Error getting library: \(error)")
+        }
+
+        if !Task.isCancelled {
+            self.isLoading = false
+        }
+    }
+
+    @MainActor
     func loadMore() async {
-        guard !self.isLoadingMore, self.canLoadMore else { return }
+        guard self.hasLoaded, !self.isLoadingMore, self.canLoadMore else { return }
 
         self.isLoadingMore = true
-        let more = await self.getLibrary(offset: self.offset)
-        if more.isEmpty {
-            self.canLoadMore = false
-        } else {
-            self.elms.append(contentsOf: more)
-            self.offset += 10
+        defer { self.isLoadingMore = false }
+
+        do {
+            let more = try await self.getLibrary(limit: Self.pageSize, offset: self.offset)
+            if more.isEmpty {
+                self.canLoadMore = false
+            } else {
+                // A library that changes while browsing can repeat a row, and a
+                // repeated ID makes a lazy list jump and reuse the wrong views
+                var known = Set(self.elms.map(\.id))
+                self.elms.append(contentsOf: more.filter { known.insert($0.id).inserted })
+                self.offset += Self.pageSize
+            }
+        } catch {
+            // The list can still be paged: reaching the last rows again tries once more
+            debugLog("Error loading more: \(error)")
         }
-        self.isLoadingMore = false
     }
 
     func playHref(href: String) async {
@@ -202,90 +239,52 @@ extension BrowserTabView {
         }
     }
 
-    func getLibrary(limit: Int = 10, offset: Int = 0) async -> [LibraryElement] {
+    func getLibrary(limit: Int, offset: Int) async throws -> [LibraryElement] {
         switch self.tab {
             case .albums:
-                return await self.getAlbums(limit: limit, offset: offset).map { LibraryElement.album($0) }
+                return try await self.getAlbums(limit: limit, offset: offset).map { LibraryElement.album($0) }
             case .playlists:
-                return await self.getPlaylists(limit: limit, offset: offset).map { LibraryElement.playlist($0) }
+                return try await self.getPlaylists(limit: limit, offset: offset).map { LibraryElement.playlist($0) }
             case .songs:
-                return await self.getSongs(limit: limit, offset: offset).map { LibraryElement.song($0) }
+                return try await self.getSongs(limit: limit, offset: offset).map { LibraryElement.song($0) }
             case .artists:
-                return await self.getArtists(limit: limit, offset: offset).map { LibraryElement.artist($0) }
+                return try await self.getArtists(limit: limit, offset: offset).map { LibraryElement.artist($0) }
         }
     }
 
-    func getAlbums(limit: Int = 10, offset: Int = 0) async -> [LibraryAlbum] {
-        do {
-            let data = try await device.runAppleMusicAPI(path: "/v1/me/library/albums?limit=\(limit)&offset=\(offset)")
-            var libraries: [LibraryAlbum] = []
+    func getAlbums(limit: Int, offset: Int) async throws -> [LibraryAlbum] {
+        let data = try await device.runAppleMusicAPI(path: "/v1/me/library/albums?limit=\(limit)&offset=\(offset)")
+        guard let arrayd = data as? [[String: Any]] else { return [] }
 
-            if let arrayd = data as? [[String: Any]] {
-                for l in arrayd {
-                    let type: String = (l["type"] as? String ?? "[UNKNOWN]")
-                    if type == "library-albums" {
-                        libraries.append(.init(data: l))
-                    }
-                }
-            }
-
-            return libraries
-        } catch {
-            debugLog("Error getting library: \(error)")
-        }
-
-        return []
+        return arrayd
+            .filter { ($0["type"] as? String) == "library-albums" }
+            .map { LibraryAlbum(data: $0) }
     }
 
-    func getPlaylists(limit: Int = 10, offset: Int = 0) async -> [LibraryPlaylist] {
-        do {
-            let data = try await device.runAppleMusicAPI(path: "/v1/me/library/playlists?limit=\(limit)&offset=\(offset)")
-            var libraries: [LibraryPlaylist] = []
+    func getPlaylists(limit: Int, offset: Int) async throws -> [LibraryPlaylist] {
+        let data = try await device.runAppleMusicAPI(path: "/v1/me/library/playlists?limit=\(limit)&offset=\(offset)")
+        guard let arrayd = data as? [[String: Any]] else { return [] }
 
-            if let arrayd = data as? [[String: Any]] {
-                for l in arrayd {
-                    let type: String = (l["type"] as? String ?? "[UNKNOWN]")
-                    if type == "library-playlists" {
-                        libraries.append(.init(data: l))
-                    }
-                }
-            }
-
-            return libraries
-        } catch {
-            debugLog("Error getting library: \(error)")
-        }
-
-        return []
+        return arrayd
+            .filter { ($0["type"] as? String) == "library-playlists" }
+            .map { LibraryPlaylist(data: $0) }
     }
 
-    func getSongs(limit: Int = 10, offset: Int = 0) async -> [LibraryTrack] {
-        do {
-            let data = try await device.runAppleMusicAPI(path: "/v1/me/library/songs?limit=\(limit)&offset=\(offset)")
-            guard let arrayd = data as? [[String: Any]] else { return [] }
+    func getSongs(limit: Int, offset: Int) async throws -> [LibraryTrack] {
+        let data = try await device.runAppleMusicAPI(path: "/v1/me/library/songs?limit=\(limit)&offset=\(offset)")
+        guard let arrayd = data as? [[String: Any]] else { return [] }
 
-            return arrayd
-                .filter { ($0["type"] as? String) == "library-songs" }
-                .map { LibraryTrack(data: $0) }
-        } catch {
-            debugLog("Error getting library songs: \(error)")
-        }
-
-        return []
+        return arrayd
+            .filter { ($0["type"] as? String) == "library-songs" }
+            .map { LibraryTrack(data: $0) }
     }
 
-    func getArtists(limit: Int = 10, offset: Int = 0) async -> [LibraryArtist] {
-        do {
-            let data = try await device.runAppleMusicAPI(path: "/v1/me/library/artists?limit=\(limit)&offset=\(offset)")
-            guard let arrayd = data as? [[String: Any]] else { return [] }
+    func getArtists(limit: Int, offset: Int) async throws -> [LibraryArtist] {
+        let data = try await device.runAppleMusicAPI(path: "/v1/me/library/artists?limit=\(limit)&offset=\(offset)")
+        guard let arrayd = data as? [[String: Any]] else { return [] }
 
-            return arrayd
-                .filter { ($0["type"] as? String) == "library-artists" }
-                .map { LibraryArtist(data: $0) }
-        } catch {
-            debugLog("Error getting library artists: \(error)")
-        }
-
-        return []
+        return arrayd
+            .filter { ($0["type"] as? String) == "library-artists" }
+            .map { LibraryArtist(data: $0) }
     }
 }

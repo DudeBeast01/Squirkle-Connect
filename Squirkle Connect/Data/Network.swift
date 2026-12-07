@@ -31,4 +31,19 @@ enum Network {
         config.urlCache = nil
         return URLSession(configuration: config)
     }()
+
+    /// Session for album and playlist artwork.
+    ///
+    /// The picture at an artwork address never changes, so a saved copy is always
+    /// reused (the shared cache is sized in `Squirkle_ConnectApp`), unlike the API
+    /// session above which must never serve stale data.
+    static let artworkSession: URLSession = {
+        let config = URLSessionConfiguration.default
+        config.urlCache = URLCache.shared
+        config.requestCachePolicy = .returnCacheDataElseLoad
+        config.httpMaximumConnectionsPerHost = 6
+        config.timeoutIntervalForRequest = 20
+        config.waitsForConnectivity = false
+        return URLSession(configuration: config)
+    }()
 }

@@ -96,9 +96,7 @@ struct HomeFeedView: View {
                     Task { await play(song) }
                 } label: {
                     HStack(spacing: 8) {
-                        AsyncImage(url: song.artworkURL) { image in
-                            image.resizable().scaledToFill()
-                        } placeholder: {
+                        ArtworkImage(url: song.artworkURL, pointSize: 48) {
                             Color.secondary.opacity(0.2)
                         }
                         .frame(width: 48, height: 48)
@@ -129,9 +127,7 @@ struct HomeFeedView: View {
             Task { await play(item) }
         } label: {
             VStack(alignment: .leading, spacing: 4) {
-                AsyncImage(url: item.artworkURL) { image in
-                    image.resizable().scaledToFill()
-                } placeholder: {
+                ArtworkImage(url: item.artworkURL, pointSize: 140) {
                     Color.secondary.opacity(0.2)
                 }
                 .frame(width: 140, height: 140)
