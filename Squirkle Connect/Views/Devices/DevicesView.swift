@@ -2,6 +2,7 @@
 
 import SwiftUI
 import WidgetKit
+import UIKit
 
 struct DevicesView: View {
     @Environment(\.dismiss) private var dismiss: DismissAction
@@ -43,6 +44,23 @@ struct DevicesView: View {
         WidgetCenter.shared.reloadAllTimelines()
     }
 
+    /// The JSON another Squirkle Connect install needs to pair with this Cider
+    private func pairingJSON(for device: Device) -> String {
+        let payload: [String: Any] = [
+            "address": device.host,
+            "token": device.token,
+            "method": device.connectionMethod.rawValue,
+            "initialData": [
+                "version": device.version,
+                "platform": device.platform.rawValue,
+                "os": device.os?.rawValue ?? CiderClient.Platform.unknown.rawValue
+            ]
+        ]
+        guard let data = try? JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys]),
+              let string = String(data: data, encoding: .utf8) else { return "{}" }
+        return string
+    }
+
     var body: some View {
         List {
             if devices.count > 0 {
@@ -60,6 +78,16 @@ struct DevicesView: View {
                     }
                     .tint(Color.primary)
                     .accessibilityAddTraits(device.id == selectedID ? .isSelected : [])
+                    .contextMenu {
+                        Button {
+                            UIPasteboard.general.string = pairingJSON(for: device)
+                        } label: {
+                            Label("Copy Pairing JSON", systemImage: "doc.on.doc")
+                        }
+                        ShareLink(item: pairingJSON(for: device)) {
+                            Label("Share Pairing JSON", systemImage: "square.and.arrow.up")
+                        }
+                    }
                     .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                         Button(role: .destructive) {
                             DeviceManager.shared.remove(device)
