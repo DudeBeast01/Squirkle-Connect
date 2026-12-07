@@ -55,6 +55,20 @@ struct ContentView: View {
                 .transition(.opacity)
                 .zIndex(10)
             }
+
+            // Covers the snapshot iOS takes for the app switcher, so track
+            // details never show in the background app preview.
+            if scenePhase != .active {
+                ZStack {
+                    Rectangle()
+                        .fill(.regularMaterial)
+                    Image(systemName: "music.note")
+                        .font(.system(size: 56, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                }
+                .ignoresSafeArea()
+                .zIndex(20)
+            }
         }
         .sheet(isPresented: $showingSettings) {
             SettingsView()
