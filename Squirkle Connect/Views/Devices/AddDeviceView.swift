@@ -2,6 +2,7 @@
 
 import SwiftUI
 import AVFoundation
+import UIKit
 
 struct AddDeviceView: View {
     @Binding var isShowingScanner: Bool
@@ -82,6 +83,17 @@ struct AddDeviceView: View {
                     Text(String("Sample Data (add token & address)"))
                 }
                 .buttonStyle(.bordered)
+
+                Button {
+                    // Handy when the pairing JSON is already on the clipboard
+                    if let pasted = UIPasteboard.general.string {
+                        self.jsonTxt = pasted.trimmingCharacters(in: .whitespacesAndNewlines)
+                    }
+                } label: {
+                    Text(String("Paste from Clipboard"))
+                }
+                .buttonStyle(.bordered)
+                .disabled(UIPasteboard.general.string == nil)
 
                 Button {
 					if let fetched = self.fetchDevices(from: jsonTxt) {
