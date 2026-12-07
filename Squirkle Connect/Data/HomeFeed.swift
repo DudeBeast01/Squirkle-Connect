@@ -1,7 +1,7 @@
 import Foundation
 
 /// A playable tile on Home: a station, playlist, album or song
-struct HomeItem: Identifiable {
+struct HomeItem: Identifiable, Equatable {
     let id: String
     let href: String
     let title: String

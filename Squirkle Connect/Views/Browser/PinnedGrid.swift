@@ -1,12 +1,50 @@
 import SwiftUI
 
+/// Each device's pins from the last time they loaded.
+///
+/// The pins sit at the top of a scrolling page. Showing them from the first frame when
+/// coming back, instead of after a request, keeps the page below from being pushed down.
+private final class PinnedCache {
+    static let shared = PinnedCache()
+
+    /// Pins change rarely, so a copy this recent is used without asking again
+    private static let freshFor: TimeInterval = 60
+
+    private struct Entry {
+        let pins: [HomeItem]
+        let date: Date
+    }
+
+    private var entries: [UUID: Entry] = [:]
+    private let lock = NSLock()
+
+    func pins(for deviceID: UUID) -> [HomeItem] {
+        lock.lock()
+        defer { lock.unlock() }
+        return entries[deviceID]?.pins ?? []
+    }
+
+    func isFresh(for deviceID: UUID) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        guard let entry = entries[deviceID] else { return false }
+        return Date().timeIntervalSince(entry.date) < Self.freshFor
+    }
+
+    func store(_ pins: [HomeItem], for deviceID: UUID) {
+        lock.lock()
+        defer { lock.unlock() }
+        entries[deviceID] = Entry(pins: pins, date: Date())
+    }
+}
+
 /// The account's Apple Music pins, shown at the top of the Library.
 ///
 /// Pins come from a private Apple Music request, sent through Cider like other requests.
 struct PinnedGrid: View {
     @ObservedObject var device: Device
 
-    @State private var pins: [HomeItem] = []
+    @State private var pins: [HomeItem]
     @State private var failure: String? = nil
     @State private var playFailed: Bool = false
 
@@ -14,6 +52,11 @@ struct PinnedGrid: View {
         repeating: GridItem(.flexible(), spacing: 12, alignment: .top),
         count: UserDevice.shared.isPad ? 6 : 3
     )
+
+    init(device: Device) {
+        _device = ObservedObject(wrappedValue: device)
+        _pins = State(initialValue: PinnedCache.shared.pins(for: device.id))
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -32,7 +75,7 @@ struct PinnedGrid: View {
         }
         .padding(.horizontal)
         .padding(.vertical, pins.isEmpty ? 0 : 8)
-        // Runs again on return, so new pins show up
+        // Runs again on return, which asks again once the saved pins are over a minute old
         .task(id: device.isActive) {
             await load()
         }
@@ -89,9 +132,7 @@ struct PinnedGrid: View {
             Color.secondary.opacity(0.2)
                 .aspectRatio(1, contentMode: .fit)
                 .overlay {
-                    AsyncImage(url: pin.artworkURL) { image in
-                        image.resizable().scaledToFill()
-                    } placeholder: {
+                    ArtworkImage(url: pin.artworkURL, pointSize: 130) {
                         Image(systemName: isArtist ? "person.fill" : "music.note")
                             .foregroundStyle(.secondary)
                     }
@@ -107,6 +148,7 @@ struct PinnedGrid: View {
     @MainActor
     private func load() async {
         guard device.isActive else { return }
+        guard !PinnedCache.shared.isFresh(for: device.id) else { return }
 
         do {
             let path = "/v1/me/library/pins?art[url]=f&include[library-artists]=catalog&fields[artists]=artwork,name&limit=25"
@@ -160,7 +202,13 @@ struct PinnedGrid: View {
                 return HomeItem(json: item)
             }
 
-            pins = found
+            // Setting the same pins again would redraw the whole grid for nothing
+            if found != pins {
+                pins = found
+            }
+            if !(found.isEmpty && !references.isEmpty) {
+                PinnedCache.shared.store(found, for: device.id)
+            }
             failure = found.isEmpty && !references.isEmpty ? "unreadable entries" : nil
         } catch {
             if !Task.isCancelled {

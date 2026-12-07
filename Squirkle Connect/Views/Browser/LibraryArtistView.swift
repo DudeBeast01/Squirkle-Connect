@@ -10,6 +10,8 @@ struct LibraryArtistView: View {
 
     @State private var albums: [LibraryAlbum] = []
     @State private var isLoading: Bool = true
+    /// Coming back from an album keeps the albums already loaded
+    @State private var hasLoaded: Bool = false
 
     private let columns = UserDevice.shared.isPad ? [
         GridItem(.flexible()),
@@ -53,7 +55,14 @@ struct LibraryArtistView: View {
         .background(Color(uiColor: UIColor.systemBackground))
         .navigationTitle(artist.name)
         .task {
-            albums = await loadAlbums()
+            guard !hasLoaded else { return }
+
+            let found = await loadAlbums()
+            guard !Task.isCancelled else { return }
+
+            albums = found
+            // An empty result is most likely a failed request, so leave it to try again
+            hasLoaded = !found.isEmpty
             isLoading = false
         }
     }

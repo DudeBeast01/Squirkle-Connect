@@ -8,6 +8,8 @@ struct LibraryPlaylistView: View {
     @State var playlist: LibraryPlaylist
 
     @State private var isLoading: Bool = true
+    /// Coming back to this screen (e.g. from "View Album") keeps what is already loaded
+    @State private var hasLoaded: Bool = false
 
     @State private var sharingTrack: LibraryTrack? = nil
     @State private var sharingImage: UIImage? = nil
@@ -28,8 +30,11 @@ struct LibraryPlaylistView: View {
                     .padding(.top, 100)
             } else {
                 LazyVStack {
-                    ForEach(self.playlist.tracks!) { track in
-                        let idx: Int = (self.playlist.tracks!.firstIndex(of: track) ?? -1) + 1
+                    // Rows are told apart by position, not song ID: a song can be in a playlist
+                    // twice, and repeated IDs make a lazy list jump. The position also gives
+                    // the row number without searching the whole playlist for every row.
+                    ForEach(Array(self.playlist.tracks!.enumerated()), id: \.offset) { position, track in
+                        let idx: Int = position + 1
                         Divider()
 
                         HStack {
@@ -108,8 +113,15 @@ struct LibraryPlaylistView: View {
                 .environmentObject(device)
         }
         .task {
-            defer { self.isLoading = false }
-            self.playlist.tracks = await self.getTracks(from: self.playlist)
+            guard !self.hasLoaded else { return }
+
+            let tracks = await self.getTracks(from: self.playlist)
+            guard !Task.isCancelled else { return }
+
+            self.playlist.tracks = tracks
+            // An empty result is most likely a failed request, so leave it to try again
+            self.hasLoaded = !tracks.isEmpty
+            self.isLoading = false
         }
         .sheet(item: $sharingTrack) { t in
             ActivityViewController(item: .track(track: .init(from: t)))
@@ -119,24 +131,9 @@ struct LibraryPlaylistView: View {
 
     var header: some View {
         LazyVStack {
-            AsyncImage(url: URL(string: self.playlist.artwork)) { image in
-                image
-                    .resizable()
-                    .frame(width: 220, height: 220)
-                    .clipShape(RoundedRectangle(cornerRadius: 7))
-            } placeholder: {
-                ZStack {
-                    ProgressView()
-                        .progressViewStyle(.circular)
-                        .zIndex(20)
-
-                    Rectangle()
-                        .fill(Color.gray)
-                        .clipShape(RoundedRectangle(cornerRadius: 7))
-                        .zIndex(10)
-                }
-                .frame(width: 220, height: 220)
-            }
+            ArtworkImage(url: URL(string: self.playlist.artwork), pointSize: 220)
+            .frame(width: 220, height: 220)
+            .clipShape(RoundedRectangle(cornerRadius: 7))
             .contextMenu {
                 Button {
                     Task {

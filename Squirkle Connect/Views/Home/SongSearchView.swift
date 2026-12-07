@@ -113,11 +113,7 @@ struct SongSearchView: View {
 
     private func row(_ result: SearchResult) -> some View {
         HStack(spacing: 12) {
-            AsyncImage(url: result.artworkURL) { image in
-                image
-                    .resizable()
-                    .scaledToFill()
-            } placeholder: {
+            ArtworkImage(url: result.artworkURL, pointSize: 44) {
                 Color.secondary.opacity(0.2)
             }
             .frame(width: 44, height: 44)

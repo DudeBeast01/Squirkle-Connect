@@ -309,9 +309,7 @@ struct HomeView: View {
                 }
             } label: {
                 HStack(spacing: 12) {
-                    AsyncImage(url: song.artworkURL) { image in
-                        image.resizable().scaledToFill()
-                    } placeholder: {
+                    ArtworkImage(url: song.artworkURL, pointSize: 64) {
                         Color.secondary.opacity(0.2)
                     }
                     .frame(width: 64, height: 64)
