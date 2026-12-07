@@ -3,6 +3,7 @@
 import SwiftUI
 import LyricsStudioKit
 import MusicKit
+import UIKit
 
 struct LyricsView: View {
     @Environment(\.dismiss) private var dismiss: DismissAction
@@ -456,6 +457,21 @@ struct LyricsScrollView: View {
                                     Label("Share lyric", systemImage: "square.and.arrow.up")
                                 }
                                 .disabled(self.track == nil)
+
+                                Button {
+                                    UIPasteboard.general.string = line.text
+                                } label: {
+                                    Label("Copy lyric", systemImage: "doc.on.doc")
+                                }
+
+                                Button {
+                                    UIPasteboard.general.string = lyrics
+                                        .filter { $0.isMainLyric }
+                                        .map(\.text)
+                                        .joined(separator: "\n")
+                                } label: {
+                                    Label("Copy all lyrics", systemImage: "doc.on.doc.fill")
+                                }
 							} preview: {
 								LyricLineView(
 									lyric: line,
