@@ -3,6 +3,8 @@ import SwiftUI
 /// Search Apple Music's catalog and play the results on the paired Cider
 struct SongSearchView: View {
     @ObservedObject var device: Device
+    /// A search term sent from a deep link
+    var seed: SearchRequest? = nil
 
     @AppStorage("recentSearches") private var recentSearchesRaw: String = ""
 
@@ -98,6 +100,10 @@ struct SongSearchView: View {
             }
         }
         .listStyle(.insetGrouped)
+        // Runs on appear and whenever a new deep-linked term arrives
+        .task(id: seed?.id) {
+            if let seed { query = seed.query }
+        }
         .task(id: searchKey) {
             await search()
         }
@@ -265,4 +271,10 @@ struct SearchResult: Identifiable {
                 .replacingOccurrences(of: "{f}", with: "jpg"))
         }
     }
+}
+
+/// A search term sent from a deep link such as `squirkle://search?q=daft`
+struct SearchRequest: Equatable, Identifiable {
+    let id = UUID()
+    let query: String
 }
