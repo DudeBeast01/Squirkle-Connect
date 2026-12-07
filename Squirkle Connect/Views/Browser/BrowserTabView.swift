@@ -16,6 +16,18 @@ struct BrowserTabView: View {
     @State private var elms: [LibraryElement] = []
     @State private var offset: Int = 0
 
+    /// Alphabetical order for the loaded rows, or Apple's own order
+    @AppStorage("librarySortAZ") private var sortAZ: Bool = false
+
+    /// The loaded rows in display order. Sorting the whole array keeps the
+    /// order right as more pages arrive.
+    private var sortedElms: [LibraryElement] {
+        guard sortAZ else { return elms }
+        return elms.sorted {
+            $0.sortTitle.localizedCaseInsensitiveCompare($1.sortTitle) == .orderedAscending
+        }
+    }
+
     @State private var isLoading: Bool = true
     @State private var isLoadingMore: Bool = false
     @State private var canLoadMore: Bool = true
@@ -77,11 +89,24 @@ struct BrowserTabView: View {
         }
         .navigationTitle(Text(tab.localized))
         .navigationBarTitleDisplayMode(.large)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu {
+                    Picker("Order", selection: $sortAZ) {
+                        Text("Apple's Order").tag(false)
+                        Text("A to Z").tag(true)
+                    }
+                } label: {
+                    Image(systemName: sortAZ ? "arrow.up.arrow.down.circle.fill" : "arrow.up.arrow.down.circle")
+                }
+                .accessibilityLabel("Sort library")
+            }
+        }
     }
 
     private var grid: some View {
         LazyVGrid(columns: columns, alignment: .center) {
-            ForEach(self.elms) { elm in
+            ForEach(self.sortedElms) { elm in
                 NavigationLink {
                     destination(for: elm)
                 } label: {
@@ -105,7 +130,7 @@ struct BrowserTabView: View {
 
     private var songs: some View {
         LazyVStack(spacing: 0) {
-            ForEach(self.elms) { elm in
+            ForEach(self.sortedElms) { elm in
                 if case .song(let track) = elm {
                     Button {
                         Task { await self.playHref(href: track.href) }
@@ -127,7 +152,7 @@ struct BrowserTabView: View {
 
     private var artists: some View {
         LazyVStack(spacing: 0) {
-            ForEach(self.elms) { elm in
+            ForEach(self.sortedElms) { elm in
                 if case .artist(let artist) = elm {
                     NavigationLink {
                         LibraryArtistView(artist: artist)
