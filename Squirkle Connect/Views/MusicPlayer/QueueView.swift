@@ -21,6 +21,20 @@ struct QueueView<Content : View>: View {
 
     var header: () -> Content
 
+    /// Tracks still to play, without the one already playing
+    private var upcoming: [Track] {
+        queueItems.filter { $0.id != currentTrack?.id }
+    }
+
+    private var remainingLabel: String {
+        let total = Int(upcoming.reduce(0) { $0 + max($1.duration, 0) }.rounded())
+        let hours = total / 3600
+        let minutes = (total % 3600) / 60
+        if hours > 0 { return "\(hours) h \(minutes) min" }
+        if minutes > 0 { return "\(minutes) min" }
+        return "\(total) s"
+    }
+
     var body: some View {
         ZStack {
             List {
@@ -29,6 +43,19 @@ struct QueueView<Content : View>: View {
 
                 queueView
                     .ciderRowOptimized()
+
+                if !upcoming.isEmpty {
+                    HStack {
+                        Label("Remaining", systemImage: "hourglass")
+                        Spacer()
+                        Text(remainingLabel)
+                            .monospacedDigit()
+                    }
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .listRowBackground(Color.clear)
+                    .ciderRowOptimized()
+                }
             }
             .contentMargins(.bottom, 20, for: .scrollContent)
             .contentMargins(.top, 10, for: .scrollContent)
