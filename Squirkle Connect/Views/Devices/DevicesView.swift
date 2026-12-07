@@ -16,6 +16,10 @@ struct DevicesView: View {
     @State private var isShowingScanner = false
     @State private var isShowingGuide = false
 
+    // Rename device
+    @State private var renamingDevice: Device? = nil
+    @State private var renameText: String = ""
+
     @State private var activityCheckTimer: Timer? = nil
     
     // Send to Cider functionality
@@ -60,6 +64,14 @@ struct DevicesView: View {
                     }
                     .tint(Color.primary)
                     .accessibilityAddTraits(device.id == selectedID ? .isSelected : [])
+                    .contextMenu {
+                        Button {
+                            renameText = device.friendlyName
+                            renamingDevice = device
+                        } label: {
+                            Label("Rename", systemImage: "pencil")
+                        }
+                    }
                     .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                         Button(role: .destructive) {
                             DeviceManager.shared.remove(device)
@@ -95,6 +107,21 @@ struct DevicesView: View {
             }
         }
         .listStyle(.insetGrouped)
+        .alert("Rename Device", isPresented: Binding(
+            get: { renamingDevice != nil },
+            set: { if !$0 { renamingDevice = nil } }
+        )) {
+            TextField("Name", text: $renameText)
+            Button("Save") {
+                let name = renameText.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard let target = renamingDevice, !name.isEmpty,
+                      let index = devices.firstIndex(where: { $0.id == target.id }) else { return }
+                DeviceManager.shared.set(target.renamed(name), at: index)
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("This name is shown on Home, in the player and in widgets.")
+        }
         .sensoryFeedback(.selection, trigger: selectedDeviceID)
         .task {
             await self.refreshDevices()
