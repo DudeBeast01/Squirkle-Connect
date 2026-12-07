@@ -1,6 +1,7 @@
 // Made by Lumaa, edited by claude/dudebeast01
 
 import SwiftUI
+import UIKit
 
 struct SettingsView: View {
     @Environment(\.openURL) private var openURL: OpenURLAction
@@ -21,6 +22,26 @@ struct SettingsView: View {
 
 	// other
 	@State private var onboardingScreen: Bool = false
+    @State private var copiedDiagnostics: Int = 0
+
+    /// Plain-text summary of the app and its Cider connections, for bug reports
+    private var diagnostics: String {
+        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "Unknown"
+        let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "Unknown"
+        var lines: [String] = [
+            "Squirkle Connect \(version) (\(build))",
+            "iOS \(UIDevice.current.systemVersion) · \(UIDevice.current.model)",
+            "Devices: \(DeviceManager.shared.devices.count)"
+        ]
+        for device in DeviceManager.shared.devices {
+            lines.append("")
+            lines.append("- \(device.friendlyName)")
+            lines.append("  host: \(device.host) (\(device.connectionMethod.rawValue))")
+            lines.append("  cider: \(device.version) · \(device.platform.rawValue) · \(device.os?.rawValue ?? "unknown")")
+            lines.append("  online: \(device.isActive)")
+        }
+        return lines.joined(separator: "\n")
+    }
 
     var body: some View {
         NavigationStack {
@@ -94,6 +115,14 @@ struct SettingsView: View {
                             Text("Refresh Interval: \(Int(refreshInterval)) seconds")
                         }
                     }
+
+                    Button {
+                        UIPasteboard.general.string = diagnostics
+                        copiedDiagnostics += 1
+                    } label: {
+                        Label("Copy Connection Diagnostics", systemImage: "doc.on.doc")
+                    }
+                    .sensoryFeedback(.success, trigger: copiedDiagnostics)
                 }
 
 				Section {
