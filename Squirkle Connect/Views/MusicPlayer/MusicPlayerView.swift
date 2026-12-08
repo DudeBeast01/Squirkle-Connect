@@ -477,6 +477,11 @@ struct MusicPlayerView: View {
                     }
                 }
             }
+            // A tick per second, but only while scrubbing: playback changes
+            // currentTime too and must stay silent.
+            .sensoryFeedback(.selection, trigger: Int(currentTime)) { _, _ in
+                stopTimeSlider
+            }
             .overlay(alignment: .bottom) {
                 HStack {
                     Text(self.formatTime(self.currentTime))
