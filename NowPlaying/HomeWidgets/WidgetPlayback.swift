@@ -109,6 +109,17 @@ extension DeviceEntity {
                 _ = await sendRequest(endpoint: "playback/next", method: "POST", version: version)
             case .playPause:
                 _ = await sendRequest(endpoint: v2 ? "playback/toggle" : "playback/playpause", method: "POST", version: version)
+            case .mute:
+                // Mute is volume 0; remember the old level to restore it
+                let path = v2 ? "audio/volume" : "playback/volume"
+                guard let current = (await payload(path, version: version)?["volume"] as? NSNumber)?.doubleValue else { return }
+                if current > 0 {
+                    UserDefaults.main.set(current, forKey: "mutedVolume")
+                    _ = await sendRequest(endpoint: path, method: v2 ? "PATCH" : "POST", body: ["volume": 0], version: version)
+                } else {
+                    let saved = UserDefaults.main.double(forKey: "mutedVolume")
+                    _ = await sendRequest(endpoint: path, method: v2 ? "PATCH" : "POST", body: ["volume": saved > 0 ? saved : 0.5], version: version)
+                }
             case .volumeUp, .volumeDown:
                 let path = v2 ? "audio/volume" : "playback/volume"
                 guard let current = (await payload(path, version: version)?["volume"] as? NSNumber)?.doubleValue else { return }
