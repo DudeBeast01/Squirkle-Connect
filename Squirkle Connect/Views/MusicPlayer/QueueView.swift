@@ -29,6 +29,15 @@ struct QueueView<Content : View>: View {
 
                 queueView
                     .ciderRowOptimized()
+
+                if queueItems.count > 1 {
+                    Button(role: .destructive) {
+                        Task { await clearUpcoming() }
+                    } label: {
+                        Label("Clear Upcoming", systemImage: "trash")
+                    }
+                    .ciderRowOptimized()
+                }
             }
             .contentMargins(.bottom, 20, for: .scrollContent)
             .contentMargins(.top, 10, for: .scrollContent)
@@ -163,6 +172,24 @@ struct QueueView<Content : View>: View {
         } catch {
             debugLog(error)
         }
+    }
+
+    /// Removes everything after the song that is playing
+    func clearUpcoming() async {
+        // Keep the current song and everything before it
+        let keep: Int
+        if let id = currentTrack?.id, let index = queueItems.firstIndex(where: { $0.id == id }) {
+            keep = index + 1
+        } else {
+            keep = 1
+        }
+
+        // From the end, so the indexes in front don't shift
+        while queueItems.count > keep {
+            await removeQueue(index: queueItems.count - 1)
+            queueItems.removeLast()
+        }
+        await fetchQueueItems()
     }
 
     func playFromQueue(_ track: Track) async {
