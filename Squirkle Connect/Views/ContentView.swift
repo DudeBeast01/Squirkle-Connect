@@ -12,6 +12,8 @@ struct ContentView: View {
     @StateObject private var prompt: AppPrompt = .shared
 
     @State private var updatePopup: Bool = false
+    /// Bumped by `squirkle://player` so Home opens the full player
+    @State private var openPlayerToken: Int = 0
 
     @AppStorage("requireBiometricLock") private var requireBiometricLock: Bool = false
     @State private var isUnlocked: Bool = false
@@ -28,7 +30,7 @@ struct ContentView: View {
         ZStack {
             HomeView(onSettings: {
                 self.showingSettings.toggle()
-            })
+            }, openPlayerToken: openPlayerToken)
 
             if !isGlass {
                 if AppPrompt.shared.showingPrompt == .newDevice {
@@ -98,13 +100,20 @@ struct ContentView: View {
     }
 
     /// Handles links from Shortcuts, NFC tags or other apps, on the picked computer:
-    /// `squirkle://play?href=...`, `squirkle://toggle`, `squirkle://next` and `squirkle://previous`
+    /// `squirkle://play?href=...`, `squirkle://toggle`, `squirkle://next`,
+    /// `squirkle://previous` and `squirkle://player`
     private func handle(_ url: URL) {
         let devices = DeviceManager.shared.devices
         let picked = UserDefaults.standard.string(forKey: "homeDeviceID")
         guard url.scheme?.lowercased() == "squirkle",
               let command = url.host?.lowercased(),
               let device = devices.first(where: { $0.id.uuidString == picked }) ?? devices.first else { return }
+
+        // Opens the full player instead of sending a playback command
+        if command == "player" {
+            openPlayerToken += 1
+            return
+        }
 
         let path: String
         var body: [String: Any]? = nil
