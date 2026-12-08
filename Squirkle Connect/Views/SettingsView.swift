@@ -18,6 +18,7 @@ struct SettingsView: View {
     // devices
     @AppStorage("deviceDetails") private var deviceDetails: Bool = false
     @AppStorage("refreshInterval") private var refreshInterval: Double = 10.0
+    @AppStorage("autoReconnect") private var autoReconnect: Bool = true
 
 	// other
 	@State private var onboardingScreen: Bool = false
@@ -79,6 +80,7 @@ struct SettingsView: View {
 
                 Section(header: Text("Devices")) {
                     Toggle("Device Information", isOn: $deviceDetails)
+                    Toggle("Auto-Reconnect", isOn: $autoReconnect)
 
                     VStack(alignment: .leading) {
                         HStack(alignment: .center) {

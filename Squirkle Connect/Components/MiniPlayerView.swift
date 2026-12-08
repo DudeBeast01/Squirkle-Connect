@@ -59,7 +59,9 @@ final class PlaybackSocket: ObservableObject {
         guard let url = URL(string: base) else { return }
 
         // No `.compress`: on a LAN the deflate step only adds latency.
-        let manager = SocketManager(socketURL: url, config: [.log(false)])
+        // Reconnect can be turned off in Settings; then the HTTP fallback takes over.
+        let autoReconnect = UserDefaults.standard.object(forKey: "autoReconnect") as? Bool ?? true
+        let manager = SocketManager(socketURL: url, config: [.log(false), .reconnects(autoReconnect)])
         self.manager = manager
         let socket = manager.defaultSocket
         self.socket = socket
