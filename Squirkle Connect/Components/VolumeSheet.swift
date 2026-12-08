@@ -7,6 +7,9 @@ struct VolumeSheet: View {
     @State private var volume: Double = 0
     @State private var isLoaded: Bool = false
 
+    /// Rounded to 10% steps, so a tick fires each time one is crossed
+    private var volumeStep: Int { Int((volume * 10).rounded()) }
+
     private var path: String { device.useV2 ? "audio/volume" : "playback/volume" }
 
     var body: some View {
@@ -24,6 +27,8 @@ struct VolumeSheet: View {
                 if !editing { Task { await send() } }
             }
             .disabled(!isLoaded)
+            // A light tick per 10% while dragging
+            .sensoryFeedback(.selection, trigger: volumeStep)
         }
         .padding(24)
         .presentationDetents([.height(160)])
