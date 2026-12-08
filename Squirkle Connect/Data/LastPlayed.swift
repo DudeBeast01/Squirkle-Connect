@@ -1,4 +1,5 @@
 import Foundation
+import WidgetKit
 
 /// The last song seen, offered again on Home next time the app is opened
 struct LastPlayed: Codable, Equatable {
@@ -18,6 +19,18 @@ struct LastPlayed: Codable, Equatable {
 
     static func clearHistory() {
         UserDefaults.standard.removeObject(forKey: historyKey)
+        UserDefaults.main.removeObject(forKey: historyKey)
+        WidgetCenter.shared.reloadTimelines(ofKind: widgetKind)
+    }
+
+    /// Widget kind that reads the shared history
+    private static let widgetKind = "com.dudebeast01.squirkleconnect.RecentlyPlayedWidget"
+
+    /// Keeps the app and the widget extension's shared copy in step
+    private static func saveHistory(_ data: Data) {
+        UserDefaults.standard.set(data, forKey: historyKey)
+        UserDefaults.main.set(data, forKey: historyKey)
+        WidgetCenter.shared.reloadTimelines(ofKind: widgetKind)
     }
 
     /// Keeps the 50 most recent songs, each listed once
@@ -27,7 +40,7 @@ struct LastPlayed: Codable, Equatable {
         songs.removeAll { $0.songID == songID }
         songs.insert(self, at: 0)
         if let data = try? JSONEncoder().encode(Array(songs.prefix(50))) {
-            UserDefaults.standard.set(data, forKey: Self.historyKey)
+            Self.saveHistory(data)
         }
     }
 

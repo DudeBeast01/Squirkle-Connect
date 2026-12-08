@@ -23,6 +23,7 @@ private var Bundle18: some Widget {
     NowPlayingHomeWidget()
     QuickControlsWidget()
     DeviceStatusWidget()
+    RecentlyPlayedWidget()
 
     // control center
     PlayPauseControl()
