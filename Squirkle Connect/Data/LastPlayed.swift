@@ -6,6 +6,8 @@ struct LastPlayed: Codable, Equatable {
     let title: String
     let artist: String
     let artworkURL: URL?
+    /// When it was played. Older saved entries have none.
+    var playedAt: Date? = nil
 
     private static let key = "lastPlayed"
 
@@ -25,7 +27,9 @@ struct LastPlayed: Codable, Equatable {
         var songs = Self.history()
         guard songs.first?.songID != songID else { return }
         songs.removeAll { $0.songID == songID }
-        songs.insert(self, at: 0)
+        var entry = self
+        entry.playedAt = Date()
+        songs.insert(entry, at: 0)
         if let data = try? JSONEncoder().encode(Array(songs.prefix(50))) {
             UserDefaults.standard.set(data, forKey: Self.historyKey)
         }
