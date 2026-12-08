@@ -9,6 +9,9 @@ struct AnimatedMeshGradientView: View {
 
     var amplify: Float = 1.0
 
+    /// Set in Settings: keeps the gradient still
+    @AppStorage("reduceMotion") private var reduceMotion: Bool = false
+
     static var length: Int = 5
 
     var body: some View {
@@ -18,7 +21,8 @@ struct AnimatedMeshGradientView: View {
             points: points,
             colors: colors
         )
-        .task {
+        .task(id: reduceMotion) {
+            guard !reduceMotion else { return }
             while !Task.isCancelled {
                 animate()
                 try? await Task.sleep(for: .seconds(6))
