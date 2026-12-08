@@ -18,6 +18,8 @@ struct HomeView: View {
     }
 
     @State private var viewingDevice: Device? = nil
+    /// Sleep-timer minutes requested by a shortcut
+    @State private var pendingSleepMinutes: Int? = nil
     /// Bumped by pull to refresh so the music rows reload too
     @State private var feedReloadToken: Int = 0
     @State private var selectedTab: HomeTab = .home
@@ -69,8 +71,8 @@ struct HomeView: View {
                 emptyDevicesStack
             }
         }
-        .fullScreenCover(item: $viewingDevice) { device in
-            MusicPlayerView(device: device)
+        .fullScreenCover(item: $viewingDevice, onDismiss: { pendingSleepMinutes = nil }) { device in
+            MusicPlayerView(device: device, sleepTimerOnOpen: pendingSleepMinutes)
                 .tint(Color.cider)
         }
         // The loop stops when Home is no longer visible. Checks already running are
@@ -134,6 +136,12 @@ struct HomeView: View {
             UserDefaults.standard.set(device.id.uuidString, forKey: SystemNowPlaying.deviceKey)
             miniPlayer.start(device)
             while !Task.isCancelled {
+                // A shortcut asked for a sleep timer: open the player and start it
+                if viewingDevice == nil, let minutes = UserDefaults.main.object(forKey: "pendingSleepMinutes") as? Int {
+                    UserDefaults.main.removeObject(forKey: "pendingSleepMinutes")
+                    pendingSleepMinutes = minutes
+                    viewingDevice = device
+                }
                 // The full player does its own updating while it is open, the
                 // shared socket pushes changes the rest of the time, and nobody
                 // sees the bar in the background. Only poll as a fallback while
