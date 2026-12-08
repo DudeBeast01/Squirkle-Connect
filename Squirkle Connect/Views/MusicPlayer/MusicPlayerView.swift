@@ -439,6 +439,13 @@ struct MusicPlayerView: View {
                             .opacity(0.5)
                             .lineLimit(1)
                     }
+                    .contextMenu {
+                        Button {
+                            UIPasteboard.general.string = "\(currentTrack.title) - \(currentTrack.artist)"
+                        } label: {
+                            Label("Copy Song Details", systemImage: "doc.on.doc")
+                        }
+                    }
 
                     Button {
                         Task {
