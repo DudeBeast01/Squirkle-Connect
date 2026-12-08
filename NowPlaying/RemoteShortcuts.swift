@@ -349,6 +349,28 @@ struct SetVolumeIntent: AppIntent {
     }
 }
 
+/// Starts a sleep timer when the app comes forward
+struct SetSleepTimerIntent: AppIntent {
+    static var title: LocalizedStringResource = "Set Sleep Timer in Squirkle Connect"
+    static var description: IntentDescription = IntentDescription(stringLiteral: "Starts a sleep timer in the app, pausing Cider after the chosen minutes")
+
+    static var openAppWhenRun: Bool = true
+
+    @Parameter(title: "Minutes", default: 30)
+    var minutes: Int
+
+    init() {}
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Sleep after \(\.$minutes) minutes")
+    }
+
+    func perform() async throws -> some IntentResult {
+        UserDefaults.main.set(min(max(minutes, 1), 600), forKey: "pendingSleepMinutes")
+        return .result()
+    }
+}
+
 /// Picks the computer that Siri, widgets and the controls talk to. The app follows when it opens.
 struct SwitchDeviceIntent: AppIntent {
     static var title: LocalizedStringResource = "Switch Cider Computer"

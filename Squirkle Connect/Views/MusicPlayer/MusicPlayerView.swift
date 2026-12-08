@@ -17,6 +17,8 @@ struct MusicPlayerView: View {
     @Environment(\.scenePhase) private var scenePhase: ScenePhase
 
     let device: Device
+    /// Minutes for a sleep timer started on open (from a shortcut)
+    var sleepTimerOnOpen: Int? = nil
 
     @StateObject private var userDevice: UserDevice = .shared
 
@@ -117,8 +119,9 @@ struct MusicPlayerView: View {
 
     private static let horizontalPadding: CGFloat = 20.0
 
-    init(device: Device) {
+    init(device: Device, sleepTimerOnOpen: Int? = nil) {
         self.device = device
+        self.sleepTimerOnOpen = sleepTimerOnOpen
         _liveActivity = State(wrappedValue: LiveActivityManager.shared)
         self.liveActivity.device = device
     }
@@ -164,6 +167,10 @@ struct MusicPlayerView: View {
             await MainActor.run {
                 withAnimation {
                     isLoading = false
+                }
+                // A shortcut may have asked for a sleep timer
+                if let minutes = sleepTimerOnOpen {
+                    startSleepTimer(minutes: minutes)
                 }
             }
         }
