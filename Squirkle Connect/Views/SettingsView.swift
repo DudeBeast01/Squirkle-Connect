@@ -21,6 +21,7 @@ struct SettingsView: View {
 
 	// other
 	@State private var onboardingScreen: Bool = false
+    @State private var showingReset: Bool = false
 
     var body: some View {
         NavigationStack {
@@ -121,6 +122,12 @@ struct SettingsView: View {
                     } label: {
                         Text("Changelogs")
                     }
+
+                    Button(role: .destructive) {
+                        showingReset = true
+                    } label: {
+                        Label("Reset All Settings", systemImage: "arrow.counterclockwise")
+                    }
                 }
 
                 Section {
@@ -135,6 +142,12 @@ struct SettingsView: View {
             }
             .navigationTitle(Text("Settings"))
             .navigationBarTitleDisplayMode(.inline)
+            .alert("Reset All Settings?", isPresented: $showingReset) {
+                Button("Reset", role: .destructive) { resetSettings() }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("Paired devices and listening history are kept.")
+            }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button {
@@ -144,6 +157,20 @@ struct SettingsView: View {
                     }
                 }
             }
+        }
+    }
+
+    /// Preferences this screen owns; paired devices and history are left alone
+    private static let resettableKeys: [String] = [
+        "refreshInterval", "deviceDetails", "alwaysOn", "alertLiveActivity",
+        "requireBiometricLock", LockScreenStyle.enabledKey, LockScreenStyle.styleKey,
+        VolumeButtons.enabledKey, "showLyricsPanel", "reduceMotion", "autoReconnect",
+        "lyricsFontScale", "appAppearance"
+    ]
+
+    private func resetSettings() {
+        for key in Self.resettableKeys {
+            UserDefaults.standard.removeObject(forKey: key)
         }
     }
 
