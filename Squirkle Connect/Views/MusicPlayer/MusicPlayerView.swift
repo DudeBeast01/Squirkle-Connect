@@ -17,6 +17,8 @@ struct MusicPlayerView: View {
     @Environment(\.scenePhase) private var scenePhase: ScenePhase
 
     let device: Device
+    /// Shows the queue as soon as the player opens (from a deep link)
+    var showQueueOnOpen: Bool = false
 
     @StateObject private var userDevice: UserDevice = .shared
 
@@ -117,8 +119,9 @@ struct MusicPlayerView: View {
 
     private static let horizontalPadding: CGFloat = 20.0
 
-    init(device: Device) {
+    init(device: Device, showQueueOnOpen: Bool = false) {
         self.device = device
+        self.showQueueOnOpen = showQueueOnOpen
         _liveActivity = State(wrappedValue: LiveActivityManager.shared)
         self.liveActivity.device = device
     }
@@ -164,6 +167,10 @@ struct MusicPlayerView: View {
             await MainActor.run {
                 withAnimation {
                     isLoading = false
+                }
+                // A deep link may have asked for the queue
+                if showQueueOnOpen {
+                    showingQueue = true
                 }
             }
         }

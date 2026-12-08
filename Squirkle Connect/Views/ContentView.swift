@@ -81,13 +81,20 @@ struct ContentView: View {
     }
 
     /// Handles links from Shortcuts, NFC tags or other apps, on the picked computer:
-    /// `squirkle://play?href=...`, `squirkle://toggle`, `squirkle://next` and `squirkle://previous`
+    /// `squirkle://play?href=...`, `squirkle://toggle`, `squirkle://next`,
+    /// `squirkle://previous` and `squirkle://queue`
     private func handle(_ url: URL) {
         let devices = DeviceManager.shared.devices
         let picked = UserDefaults.standard.string(forKey: "homeDeviceID")
         guard url.scheme?.lowercased() == "squirkle",
               let command = url.host?.lowercased(),
               let device = devices.first(where: { $0.id.uuidString == picked }) ?? devices.first else { return }
+
+        // Opens the player on its queue instead of sending a playback command
+        if command == "queue" {
+            UserDefaults.standard.set(true, forKey: "showQueueOnOpen")
+            return
+        }
 
         let path: String
         var body: [String: Any]? = nil
