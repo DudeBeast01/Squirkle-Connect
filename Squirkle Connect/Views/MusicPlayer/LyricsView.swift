@@ -424,7 +424,8 @@ struct LyricsScrollView: View {
                     VStack(spacing: lineSpacing) {
                         Spacer(minLength: 180) // Space for one line above active lyric
                         ForEach(lyrics) { line in
-                            let isActive: Bool = line.id == activeLine?.id
+                            // The last line steps back while the dots are playing, like Apple Music
+                            let isActive: Bool = line.id == activeLine?.id && currentBreak == nil
                             if let gap = breaks[line.id] {
                                 InstrumentalDots(
                                     start: gap.start,
@@ -565,6 +566,9 @@ struct InstrumentalDots: View {
         TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !(isCurrent && isPlaying))) { _ in
             let time = isCurrent ? (clock?.now() ?? start) : start
             let progress = min(max((time - start) / max(end - start, 0.1), 0), 1)
+            // Slow breathing while it plays, and the dots shrink away just before the singing starts
+            let breathing = isCurrent ? 1 + 0.07 * sin(time * 2.4) : 1
+            let leaving = isCurrent ? min(max((end - time) / 0.5, 0), 1) : 1
 
             HStack(spacing: 10) {
                 ForEach(0..<3) { index in
@@ -572,12 +576,12 @@ struct InstrumentalDots: View {
                     Circle()
                         .fill(Color.white.opacity(0.3 + 0.7 * fill))
                         .frame(width: 14, height: 14)
-                        .scaleEffect(isCurrent ? 1 + 0.25 * fill : 0.7)
+                        .scaleEffect((isCurrent ? 1 + 0.25 * fill : 0.7) * breathing * (0.5 + 0.5 * leaving))
                 }
             }
             .frame(maxWidth: .infinity, minHeight: 34, alignment: .leading)
             .padding(.horizontal, 20)
-            .opacity(isCurrent ? 1 : 0)
+            .opacity(isCurrent ? leaving : 0)
             .animation(.easeInOut(duration: 0.4), value: isCurrent)
         }
     }
