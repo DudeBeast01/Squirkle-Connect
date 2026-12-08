@@ -109,6 +109,8 @@ extension DeviceEntity {
                 _ = await sendRequest(endpoint: "playback/next", method: "POST", version: version)
             case .playPause:
                 _ = await sendRequest(endpoint: v2 ? "playback/toggle" : "playback/playpause", method: "POST", version: version)
+            case .shuffle:
+                _ = await sendRequest(endpoint: v2 ? "playback/shuffle/toggle" : "playback/toggle-shuffle", method: "POST", version: version)
             case .volumeUp, .volumeDown:
                 let path = v2 ? "audio/volume" : "playback/volume"
                 guard let current = (await payload(path, version: version)?["volume"] as? NSNumber)?.doubleValue else { return }

@@ -29,6 +29,7 @@ private var Bundle18: some Widget {
     TimeTrackControl()
     VolumeControl()
     SwitchDeviceControl()
+    ShuffleControl()
 }
 
 @WidgetBundleBuilder
