@@ -3,7 +3,7 @@ import WidgetKit
 import SwiftUI
 
 enum WidgetCommand: String, AppEnum {
-    case previous, playPause, next, volumeUp, volumeDown
+    case previous, playPause, next, volumeUp, volumeDown, shuffle
 
     static var typeDisplayRepresentation: TypeDisplayRepresentation = "Command"
     static var caseDisplayRepresentations: [WidgetCommand: DisplayRepresentation] = [
@@ -11,7 +11,8 @@ enum WidgetCommand: String, AppEnum {
         .playPause: "Play/Pause",
         .next: "Next track",
         .volumeUp: "Volume up",
-        .volumeDown: "Volume down"
+        .volumeDown: "Volume down",
+        .shuffle: "Shuffle"
     ]
 
     var systemImage: String {
@@ -21,6 +22,7 @@ enum WidgetCommand: String, AppEnum {
             case .next: "forward.fill"
             case .volumeUp: "speaker.plus.fill"
             case .volumeDown: "speaker.minus.fill"
+            case .shuffle: "shuffle"
         }
     }
 }
@@ -151,5 +153,20 @@ struct SwitchDeviceControl: ControlWidget {
         }
         .displayName("Switch Cider Device")
         .description("Cycle which device your widgets control")
+    }
+}
+
+struct ShuffleControl: ControlWidget {
+    static let kind = "com.dudebeast01.squirkleconnect.ShuffleControl"
+
+    var body: some ControlWidgetConfiguration {
+        StaticControlConfiguration(kind: Self.kind) {
+            ControlWidgetButton(action: WidgetCommandIntent(.shuffle, deviceID: WidgetDevices.selected()?.id.uuidString ?? "")) {
+                Label("Shuffle", systemImage: "shuffle")
+            }
+            .tint(Color.cider)
+        }
+        .displayName("Shuffle Cider")
+        .description("Toggle shuffle on the selected device")
     }
 }
