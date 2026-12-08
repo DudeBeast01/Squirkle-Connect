@@ -283,7 +283,7 @@ struct Changelog: Hashable, Identifiable {
 extension Changelog {
     /// 27.0
     static var s2700: Changelog {
-        var temp = Changelog(version: "27.0", authors: ["DudeBeast01", "Claude", "Deepseek V4.1 Flash (Opencode", "SubQ Savant 1.4 (Opencode)"])
+        var temp = Changelog(version: "27.0", authors: ["DudeBeast01", "Claude", "Deepseek V4.1 Flash (Opencode)", "SubQ Savant 1.4 (Opencode)"])
         temp = temp
             .setChanges(additions: [
                 "A Home screen, which the app now opens to, with Recently Played, your station, radio, Heavy Rotation and recommendations played through Cider",
@@ -328,6 +328,11 @@ extension Changelog {
                 "Home rows load at the same time, artwork is cached and there is less background work",
                 "Lyrics are remembered for songs you've already played and follow the song between updates, and Home stops checking Cider while the app is in the background",
                 "Opening the app now follows the computer chosen from Control Center",
+                "The Library loads faster, scrolls smoothly and keeps your place when you go back",
+                "The mini player updates instantly, and the queue loads faster",
+                "The welcome popup no longer appears when the app is opened",
+                "Fix: The play/pause button no longer flickers after a tap",
+                "Fix: Surprise Me works when Cider doesn't send the library size",
                 "Links for reporting issues now go to the Squirkle Connect GitHub",
                 "Squirkle Connect installs as its own app, so devices need to be paired again",
 				"Other small modifications to improve the app",

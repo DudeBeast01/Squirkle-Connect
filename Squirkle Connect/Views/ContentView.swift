@@ -11,8 +11,6 @@ struct ContentView: View {
     @State private var showingSettings = false
     @StateObject private var prompt: AppPrompt = .shared
 
-    @State private var updatePopup: Bool = false
-
     @AppStorage("requireBiometricLock") private var requireBiometricLock: Bool = false
     @State private var isUnlocked: Bool = false
 
@@ -43,9 +41,6 @@ struct ContentView: View {
                     CameraPromptView()
                 }
 
-                if AppPrompt.shared.showingPrompt == .update {
-                    UpdatePromptView()
-                }
             }
 
             if requireBiometricLock && !isUnlocked {
@@ -71,19 +66,7 @@ struct ContentView: View {
                     case .oldDevice:
                         OldDeviceAlertView()
                             .presentationDetents([.medium])
-                    case .update:
-                        UpdatePromptView()
-                            .presentationDetents([.medium])
                 }
-            }
-        }
-        .onAppear {
-			#if DEBUG
-            UserDefaults.standard.removeObject(forKey: "updatePopup_v4")
-			#endif
-
-            if !UserDefaults.standard.bool(forKey: "updatePopup_v4") {
-                AppPrompt.shared.showingPrompt = .update
             }
         }
         .onOpenURL { url in
@@ -128,34 +111,6 @@ struct ContentView: View {
         Task {
             _ = try? await device.sendRequest(endpoint: path, method: "POST", body: body)
         }
-    }
-}
-
-struct UpdatePromptView: View {
-    var prompt: Prompt {
-        var p: Prompt = Prompt(
-            symbol: "wand.and.sparkles.inverse",
-            title: "Squirkle Connect 27.0",
-            view: AnyView(self.txt),
-            actionLabel: "OK",
-            action: {
-                UserDefaults.standard.set(false, forKey: "updatePopup_v4")
-            }
-        )
-        return p.cancellable(false)
-    }
-
-    var body: some View {
-        FullPrompt(prompt) {
-            AppPrompt.shared.showingPrompt = nil
-        }
-    }
-
-    var txt: some View {
-        Text("Welcome to Squirkle Connect 27.0")
-            .font(.subheadline)
-            .multilineTextAlignment(.leading)
-            .padding(.horizontal)
     }
 }
 

@@ -28,7 +28,9 @@ struct HomeView: View {
     @AppStorage("showLyricsPanel") private var showLyricsPanel: Bool = false
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.scenePhase) private var scenePhase
-    @State private var surpriseFailed: Bool = false
+    /// Why Surprise Me failed, shown in an alert
+    @State private var surpriseError: String? = nil
+    @State private var isSurprising: Bool = false
 
     enum HomeTab: String, Hashable {
         case library
@@ -237,9 +239,16 @@ struct HomeView: View {
                         if await surpriseMe(device) { viewingDevice = device }
                     }
                 } label: {
-                    Label("Surprise Me", systemImage: "dice")
+                    HStack {
+                        Label("Surprise Me", systemImage: "dice")
+                        if isSurprising {
+                            Spacer()
+                            ProgressView()
+                        }
+                    }
                 }
                 .tint(.primary)
+                .disabled(isSurprising)
             }
 
             NavigationLink {
@@ -260,50 +269,60 @@ struct HomeView: View {
         .refreshable {
             await refreshHome()
         }
-        .alert("Couldn't Surprise You", isPresented: $surpriseFailed) {
+        .alert("Couldn't Surprise You", isPresented: Binding(
+            get: { surpriseError != nil },
+            set: { if !$0 { surpriseError = nil } }
+        )) {
             Button("OK", role: .cancel) {}
         } message: {
-            Text("Cider didn't play a song from your library. Make sure it's open and your library has songs.")
+            Text(surpriseError ?? "")
         }
     }
 
     /// Plays a random song from the library
     @MainActor
     private func surpriseMe(_ device: Device) async -> Bool {
+        guard !isSurprising else { return false }
+        isSurprising = true
+        defer { isSurprising = false }
+
         do {
-            // The song count isn't always sent, so fall back to counting pages
-            let first = try await device.runAppleMusicAPI(path: "/v1/me/library/songs?limit=1", returnContent: false)
-            let top = first as? [String: Any]
-            var total = ((top?["data"] as? [String: Any])?["meta"] as? [String: Any])?["total"] as? Int
-                ?? (top?["meta"] as? [String: Any])?["total"] as? Int
-                ?? 0
-
-            if total == 0 {
-                var offset = 0
-                while offset < 20_000 {
-                    let page = try await device.runAppleMusicAPI(path: "/v1/me/library/songs?limit=100&offset=\(offset)")
-                    let count = (page as? [[String: Any]])?.count ?? 0
-                    offset += count
-                    if count < 100 { break }
-                }
-                total = offset
-            }
-            guard total > 0 else { surpriseFailed = true; return false }
-
-            let pick = try await device.runAppleMusicAPI(path: "/v1/me/library/songs?limit=1&offset=\(Int.random(in: 0..<total))")
-            guard let song = (pick as? [[String: Any]])?.first, let id = song["id"] as? String else {
-                surpriseFailed = true
+            guard let song = try await randomLibrarySong(device),
+                  let id = song["id"] as? String else {
+                surpriseError = "No songs were found in your library."
                 return false
             }
 
             let endpoint = device.useV2 ? "playback/play-href" : "playback/play-item-href"
-            let href = song["href"] as? String ?? "/v1/me/library/songs/\(id)"
-            _ = try await device.sendRequest(endpoint: endpoint, method: "POST", body: ["href": href])
+            _ = try await device.sendRequest(endpoint: endpoint, method: "POST", body: ["href": "/v1/me/library/songs/\(id)"])
             return true
         } catch {
-            surpriseFailed = true
+            surpriseError = "Cider didn't play the song (\(error))."
             return false
         }
+    }
+
+    /// Cider doesn't always say how big the library is, so this guesses a position
+    /// and narrows the range each time the guess lands past the last song
+    private func randomLibrarySong(_ device: Device) async throws -> [String: Any]? {
+        var upper = 5_000
+
+        while upper > 1 {
+            let offset = Int.random(in: 0..<upper)
+            // A position past the end can come back empty or as an error
+            let songs = try? await librarySongs(device, offset: offset)
+            if let song = songs?.randomElement() { return song }
+            upper = offset
+        }
+
+        // Errors are let through here, so a real connection problem is reported
+        return try await librarySongs(device, offset: 0).randomElement()
+    }
+
+    /// The same request the Library's Songs list makes
+    private func librarySongs(_ device: Device, offset: Int) async throws -> [[String: Any]] {
+        let reply = try await device.runAppleMusicAPI(path: "/v1/me/library/songs?limit=25&offset=\(offset)")
+        return (reply as? [[String: Any]] ?? []).filter { $0["type"] as? String == "library-songs" }
     }
 
     private func offlineBanner(_ device: Device) -> some View {
