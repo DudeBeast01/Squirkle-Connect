@@ -412,15 +412,30 @@ struct LyricsScrollView: View {
     @State private var isDragging: Bool = false
 
     @State private var sharingLyric: LyricLine? = nil
+    /// The line the instrumental break being played comes before
+    @State private var currentBreak: UUID? = nil
 
     var body: some View {
+        let breaks = LyricBreak.make(from: lyrics)
+
         GeometryReader { geometry in
             ScrollViewReader { scrollView in
                 ScrollView(.vertical, showsIndicators: false) {
                     VStack(spacing: lineSpacing) {
                         Spacer(minLength: 180) // Space for one line above active lyric
                         ForEach(lyrics) { line in
-                            let isActive: Bool = line.id == activeLine?.id
+                            // The last line steps back while the dots are playing, like Apple Music
+                            let isActive: Bool = line.id == activeLine?.id && currentBreak == nil
+                            if let gap = breaks[line.id] {
+                                InstrumentalDots(
+                                    start: gap.start,
+                                    end: gap.end,
+                                    isCurrent: currentBreak == line.id,
+                                    isPlaying: isPlaying,
+                                    clock: clock
+                                )
+                                .id("break-\(line.id)")
+                            }
                             Button {
                                 Task {
                                     defer {
@@ -484,6 +499,23 @@ struct LyricsScrollView: View {
                     }
                 }
                 .scrollClipDisabled()
+                // Between lines there can be a long instrumental, which gets three dots
+                .task(id: isPlaying) {
+                    guard isPlaying, let clock, !breaks.isEmpty else { return }
+                    while !Task.isCancelled {
+                        let time = clock.now()
+                        let inBreak = breaks.first { time >= $0.value.start && time < $0.value.end }?.key
+                        if inBreak != currentBreak {
+                            currentBreak = inBreak
+                            if let inBreak, !isDragging {
+                                withAnimation(.spring(response: 0.6, dampingFraction: 0.86)) {
+                                    scrollView.scrollTo("break-\(inBreak)", anchor: UnitPoint(x: 0.5, y: 0.25))
+                                }
+                            }
+                        }
+                        try? await Task.sleep(for: .milliseconds(100))
+                    }
+                }
                 .onChange(of: activeLine) { _, newActiveLine in
                     if let newActiveLine = newActiveLine, !isDragging {
                         withAnimation(.spring(response: 0.6, dampingFraction: 0.86)) {
@@ -496,6 +528,62 @@ struct LyricsScrollView: View {
             }
         }
         .frame(height: viewportHeight)
+    }
+}
+
+/// A stretch with no singing, shown as three dots that fill in
+struct LyricBreak {
+    let start: Double
+    let end: Double
+
+    /// Shorter gaps than this are just a breath
+    static let minimum: Double = 5
+
+    /// Breaks keyed by the line that comes after them, including one before the first line
+    static func make(from lyrics: [LyricLine]) -> [UUID: LyricBreak] {
+        var result: [UUID: LyricBreak] = [:]
+        var previousEnd: Double = 0
+
+        for line in lyrics {
+            if line.timestamp - previousEnd >= minimum {
+                result[line.id] = LyricBreak(start: previousEnd, end: line.timestamp)
+            }
+            // Without an end we can't tell how long it's sung for, so no break follows
+            previousEnd = line.end ?? line.timestamp + minimum
+        }
+        return result
+    }
+}
+
+struct InstrumentalDots: View {
+    let start: Double
+    let end: Double
+    let isCurrent: Bool
+    let isPlaying: Bool
+    let clock: LyricClock?
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !(isCurrent && isPlaying))) { _ in
+            let time = isCurrent ? (clock?.now() ?? start) : start
+            let progress = min(max((time - start) / max(end - start, 0.1), 0), 1)
+            // Slow breathing while it plays, and the dots shrink away just before the singing starts
+            let breathing = isCurrent ? 1 + 0.07 * sin(time * 2.4) : 1
+            let leaving = isCurrent ? min(max((end - time) / 0.5, 0), 1) : 1
+
+            HStack(spacing: 10) {
+                ForEach(0..<3) { index in
+                    let fill = min(max(progress * 3 - Double(index), 0), 1)
+                    Circle()
+                        .fill(Color.white.opacity(0.3 + 0.7 * fill))
+                        .frame(width: 14, height: 14)
+                        .scaleEffect((isCurrent ? 1 + 0.25 * fill : 0.7) * breathing * (0.5 + 0.5 * leaving))
+                }
+            }
+            .frame(maxWidth: .infinity, minHeight: 34, alignment: .leading)
+            .padding(.horizontal, 20)
+            .opacity(isCurrent ? leaving : 0)
+            .animation(.easeInOut(duration: 0.4), value: isCurrent)
+        }
     }
 }
 
@@ -852,8 +940,11 @@ struct LyricLine: Identifiable, Equatable {
     /// Every word with its own time. Empty when the lyrics are only timed line by line.
     let words: [LyricWord]
     let groups: [LyricWordGroup]
+    /// When the line stops being sung, if the lyrics say
+    let end: Double?
 
-    init(text: String, timestamp: Double, isMainLyric: Bool = false, altVoice: Bool = false, words: [LyricWord] = []) {
+    init(text: String, timestamp: Double, isMainLyric: Bool = false, altVoice: Bool = false, words: [LyricWord] = [], end: Double? = nil) {
+        self.end = end
         self.text = text
         self.timestamp = timestamp
         self.isMainLyric = isMainLyric

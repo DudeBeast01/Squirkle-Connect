@@ -14,6 +14,7 @@ class Parser: NSObject, XMLParserDelegate {
     private var currentText: String
     private var currentBegin: String?
     private var currentAgent: String?
+    private var currentEnd: String?
     private var currentWords: [LyricWord] = []
 
     /// The `<span>` elements currently open inside the line
@@ -65,6 +66,7 @@ class Parser: NSObject, XMLParserDelegate {
             inLine = true
             currentBegin = attributeDict["begin"]
             currentAgent = attributeDict["ttm:agent"]
+            currentEnd = attributeDict["end"]
             currentText = ""
             currentWords = []
             spans = []
@@ -137,13 +139,15 @@ class Parser: NSObject, XMLParserDelegate {
                                           timestamp: timestamp,
                                           isMainLyric: isMain,
                                           altVoice: altVoice,
-                                          words: currentWords)
+                                          words: currentWords,
+                                          end: Parser.seconds(from: currentEnd) ?? currentWords.last?.end)
                 lyrics.append(lyricLine)
             }
             // Reset for next <p>
             inLine = false
             currentBegin = nil
             currentAgent = nil
+            currentEnd = nil
             currentText = ""
             currentWords = []
             spans = []
