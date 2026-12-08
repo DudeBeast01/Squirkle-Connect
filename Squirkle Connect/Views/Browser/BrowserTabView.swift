@@ -75,6 +75,14 @@ struct BrowserTabView: View {
                     }
             }
         }
+        .refreshable {
+            // Start over from the first page
+            self.elms = []
+            self.offset = 0
+            self.canLoadMore = true
+            self.hasLoaded = false
+            await self.loadFirstPage()
+        }
         .navigationTitle(Text(tab.localized))
         .navigationBarTitleDisplayMode(.large)
     }
