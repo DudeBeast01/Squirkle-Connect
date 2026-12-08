@@ -69,6 +69,9 @@ struct MusicPlayerView: View {
     // Sleep timer
     @State private var sleepTimerEnd: Date? = nil
     @State private var sleepTimer: Task<Void, Never>? = nil
+    /// Custom sleep duration entered in the timer menu
+    @State private var showingCustomSleep: Bool = false
+    @State private var customSleepMinutes: String = ""
 
     // Error
     @State private var errorMessage: String?
@@ -594,6 +597,11 @@ struct MusicPlayerView: View {
                         startSleepTimer(minutes: minutes)
                     }
                 }
+
+                Button("Custom…") {
+                    customSleepMinutes = ""
+                    showingCustomSleep = true
+                }
             } label: {
                 Image(systemName: sleepTimerEnd == nil ? "timer" : "timer.circle.fill")
                     .resizable()
@@ -603,6 +611,18 @@ struct MusicPlayerView: View {
             }
             .padding(7.5)
             .accessibilityLabel("Sleep timer")
+            .alert("Sleep After", isPresented: $showingCustomSleep) {
+                TextField("Minutes", text: $customSleepMinutes)
+                    .keyboardType(.numberPad)
+                Button("Start") {
+                    if let minutes = Int(customSleepMinutes), minutes > 0 {
+                        startSleepTimer(minutes: min(minutes, 600))
+                    }
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("Pauses playback after this many minutes (up to 600).")
+            }
 
             Spacer()
 
