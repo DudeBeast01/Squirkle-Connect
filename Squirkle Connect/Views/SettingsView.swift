@@ -18,6 +18,7 @@ struct SettingsView: View {
     // devices
     @AppStorage("deviceDetails") private var deviceDetails: Bool = false
     @AppStorage("refreshInterval") private var refreshInterval: Double = 10.0
+    @AppStorage("reduceMotion") private var reduceMotion: Bool = false
 
 	// other
 	@State private var onboardingScreen: Bool = false
@@ -94,6 +95,10 @@ struct SettingsView: View {
                             Text("Refresh Interval: \(Int(refreshInterval)) seconds")
                         }
                     }
+                }
+
+                Section(header: Text("Accessibility")) {
+                    Toggle("Reduce Motion", isOn: $reduceMotion)
                 }
 
 				Section {

@@ -16,6 +16,9 @@ struct Squirkle_ConnectApp: App {
 
     @Environment(\.scenePhase) private var scenePhase
 
+    /// Set in Settings: turns off animations across the app
+    @AppStorage("reduceMotion") private var reduceMotion: Bool = false
+
     init() {
         // AsyncImage uses the shared cache; the default is too small for artwork
         URLCache.shared = URLCache(memoryCapacity: 50_000_000, diskCapacity: 200_000_000)
@@ -46,6 +49,10 @@ struct Squirkle_ConnectApp: App {
 					WidgetCenter.shared.reloadAllTimelines()
 				}
 			}
+            // One switch for every implicit animation in the app
+            .transaction { transaction in
+                if reduceMotion { transaction.disablesAnimations = true }
+            }
         }
     }
 }
