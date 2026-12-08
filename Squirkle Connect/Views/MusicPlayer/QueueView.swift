@@ -1,6 +1,7 @@
 // Made by Lumaa
 
 import SwiftUI
+import UIKit
 
 struct QueueView<Content : View>: View {
     @Environment(\.dismiss) private var dismiss: DismissAction
@@ -29,6 +30,17 @@ struct QueueView<Content : View>: View {
 
                 queueView
                     .ciderRowOptimized()
+
+                if !queueItems.isEmpty {
+                    Button {
+                        UIPasteboard.general.string = queueItems
+                            .map { "\($0.title) - \($0.artist)" }
+                            .joined(separator: "\n")
+                    } label: {
+                        Label("Copy Queue", systemImage: "doc.on.doc")
+                    }
+                    .ciderRowOptimized()
+                }
             }
             .contentMargins(.bottom, 20, for: .scrollContent)
             .contentMargins(.top, 10, for: .scrollContent)
