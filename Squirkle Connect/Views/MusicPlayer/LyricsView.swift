@@ -546,7 +546,12 @@ struct LyricLineView: View {
     var fontSize: CGFloat = 34
     var centered: Bool = false
 
+    /// User-chosen text size, set in Settings
+    @AppStorage("lyricsFontScale") private var fontScale: Double = 1.0
+
     @Environment(\.colorScheme) var colorScheme
+
+    private var scaledFontSize: CGFloat { fontSize * fontScale }
 
     private var alignment: Alignment {
         centered ? .center : (lyric.altVoice ? .trailing : .leading)
@@ -571,13 +576,13 @@ struct LyricLineView: View {
                 LyricWordFlow(
                     line: lyric,
                     time: isActive ? clock.now() + LyricStyle.wordLead : nil,
-                    fontSize: fontSize,
+                    fontSize: scaledFontSize,
                     centered: centered
                 )
             }
         } else {
             Text(lyric.text)
-                .font(.system(size: fontSize, weight: .bold))
+                .font(.system(size: scaledFontSize, weight: .bold))
                 .foregroundStyle(textColor)
                 .fixedSize(horizontal: false, vertical: true)
                 .lineLimit(nil)
