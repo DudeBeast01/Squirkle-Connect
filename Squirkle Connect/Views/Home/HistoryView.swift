@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// Songs this app has seen playing, newest first
 struct HistoryView: View {
@@ -36,6 +37,13 @@ struct HistoryView: View {
                     }
                 }
                 .tint(.primary)
+                .contextMenu {
+                    Button {
+                        UIPasteboard.general.string = "\(song.title) - \(song.artist)"
+                    } label: {
+                        Label("Copy Song Details", systemImage: "doc.on.doc")
+                    }
+                }
             }
         }
         .overlay {
