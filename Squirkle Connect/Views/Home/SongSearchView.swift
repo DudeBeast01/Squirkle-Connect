@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// Search Apple Music's catalog and play the results on the paired Cider
 struct SongSearchView: View {
@@ -93,6 +94,15 @@ struct SongSearchView: View {
                         }
                         .tint(.primary)
                         .modifier(MusicMenu(device: device, type: result.kind.rawValue, id: result.catalogID, shareURL: result.shareURL))
+                        .contextMenu {
+                            if let shareURL = result.shareURL {
+                                Button {
+                                    UIPasteboard.general.string = shareURL.absoluteString
+                                } label: {
+                                    Label("Copy Link", systemImage: "link")
+                                }
+                            }
+                        }
                     }
                 }
             }
