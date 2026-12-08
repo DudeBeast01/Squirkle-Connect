@@ -36,7 +36,7 @@ It is a personal fork of [Cider Remote](https://github.com/ciderapp/Cider-Remote
 # Connection Guide
 
 This guide may help you through the connection of Squirkle Connect to Cider\
-_This guide works for iPhones and iPads in iOS 17 or later_
+_This guide works for iPhones and iPads in iOS 26 or later_
 
 ### Prerequisites
 
