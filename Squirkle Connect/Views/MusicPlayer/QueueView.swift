@@ -23,16 +23,24 @@ struct QueueView<Content : View>: View {
 
     var body: some View {
         ZStack {
-            List {
-                self.header()
-                    .ciderRowOptimized()
+            ScrollViewReader { scroller in
+                List {
+                    self.header()
+                        .ciderRowOptimized()
 
-                queueView
-                    .ciderRowOptimized()
+                    queueView
+                        .ciderRowOptimized()
+                }
+                .contentMargins(.bottom, 20, for: .scrollContent)
+                .contentMargins(.top, 10, for: .scrollContent)
+                .ciderOptimized()
+                // Land on the song that is playing instead of the top of the list
+                .onAppear {
+                    guard let id = currentTrack?.id,
+                          queueItems.contains(where: { $0.id == id }) else { return }
+                    scroller.scrollTo(id, anchor: .center)
+                }
             }
-            .contentMargins(.bottom, 20, for: .scrollContent)
-            .contentMargins(.top, 10, for: .scrollContent)
-            .ciderOptimized()
         }
         .foregroundStyle(.primary)
 		.task {
@@ -54,6 +62,7 @@ struct QueueView<Content : View>: View {
                     trackRow(track, showDuration: true)
                         .ciderRowOptimized()
                 }
+                .id(track.id)
             }
             .onDelete { set in
                 guard var sourceQueue = sourceQueue else { return }
