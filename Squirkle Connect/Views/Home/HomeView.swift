@@ -29,6 +29,7 @@ struct HomeView: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.scenePhase) private var scenePhase
     @State private var surpriseFailed: Bool = false
+    @State private var recentPlayFailed: Bool = false
 
     enum HomeTab: String, Hashable {
         case library
@@ -231,6 +232,8 @@ struct HomeView: View {
                 jumpBackIn(lastSession, device)
             }
 
+            recentRow(device)
+
             if device.isActive {
                 Button {
                     Task {
@@ -264,6 +267,52 @@ struct HomeView: View {
             Button("OK", role: .cancel) {}
         } message: {
             Text("Cider didn't play a song from your library. Make sure it's open and your library has songs.")
+        }
+        .alert("Couldn't Play That Song", isPresented: $recentPlayFailed) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Cider on \(device.friendlyName) didn't accept it. It may have been removed from your library.")
+        }
+    }
+
+    /// A horizontal strip of the songs played recently, ready to play again
+    @ViewBuilder
+    private func recentRow(_ device: Device) -> some View {
+        let recents = Array(LastPlayed.history().prefix(10))
+
+        if device.isActive, !recents.isEmpty {
+            Section("Recently Played") {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    LazyHStack(spacing: 10) {
+                        ForEach(recents, id: \.songID) { song in
+                            Button {
+                                Task {
+                                    if !(await song.play(on: device)) {
+                                        recentPlayFailed = true
+                                    }
+                                }
+                            } label: {
+                                VStack(spacing: 4) {
+                                    ArtworkImage(url: song.artworkURL, pointSize: 64) {
+                                        Color.secondary.opacity(0.2)
+                                    }
+                                    .frame(width: 64, height: 64)
+                                    .clipShape(RoundedRectangle(cornerRadius: 8))
+
+                                    Text(song.title)
+                                        .font(.caption2)
+                                        .lineLimit(1)
+                                        .frame(width: 64)
+                                }
+                            }
+                            .buttonStyle(.plain)
+                            .tint(.primary)
+                        }
+                    }
+                    .padding(.vertical, 4)
+                }
+                .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 0))
+            }
         }
     }
 
