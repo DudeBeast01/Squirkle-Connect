@@ -1,6 +1,7 @@
 // Made by Lumaa, edited by claude/dudebeast01
 
 import SwiftUI
+import UIKit
 
 struct SettingsView: View {
     @Environment(\.openURL) private var openURL: OpenURLAction
@@ -21,6 +22,26 @@ struct SettingsView: View {
 
 	// other
 	@State private var onboardingScreen: Bool = false
+    @State private var exported: Int = 0
+    @State private var imported: Int = 0
+    @State private var importFailed: Bool = false
+
+    /// Settings worth carrying to another install
+    private static let exportKeys: [String] = [
+        "refreshInterval", "deviceDetails", "alwaysOn", "alertLiveActivity",
+        "requireBiometricLock", LockScreenStyle.enabledKey, LockScreenStyle.styleKey,
+        VolumeButtons.enabledKey, "showLyricsPanel", "homeDeviceID"
+    ]
+
+    private var exportPayload: [String: Any] {
+        var payload: [String: Any] = ["exportedAt": ISO8601DateFormatter().string(from: Date())]
+        for key in Self.exportKeys {
+            if let value = UserDefaults.standard.object(forKey: key) {
+                payload[key] = value
+            }
+        }
+        return payload
+    }
 
     var body: some View {
         NavigationStack {
@@ -94,6 +115,44 @@ struct SettingsView: View {
                             Text("Refresh Interval: \(Int(refreshInterval)) seconds")
                         }
                     }
+                }
+
+                Section {
+                    Button {
+                        if let data = try? JSONSerialization.data(withJSONObject: exportPayload, options: [.prettyPrinted, .sortedKeys]),
+                           let string = String(data: data, encoding: .utf8) {
+                            UIPasteboard.general.string = string
+                            exported += 1
+                        }
+                    } label: {
+                        Label("Export Settings", systemImage: "square.and.arrow.up")
+                    }
+
+                    Button {
+                        guard let raw = UIPasteboard.general.string,
+                              let data = raw.data(using: .utf8),
+                              let dict = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+                            importFailed = true
+                            return
+                        }
+                        for (key, value) in dict where key != "exportedAt" {
+                            UserDefaults.standard.set(value, forKey: key)
+                        }
+                        imported += 1
+                    } label: {
+                        Label("Import Settings from Clipboard", systemImage: "square.and.arrow.down")
+                    }
+                } header: {
+                    Text("Backup")
+                } footer: {
+                    Text("Copies your settings as JSON, or restores them from a JSON text on the clipboard.")
+                }
+                .sensoryFeedback(.success, trigger: exported)
+                .sensoryFeedback(.success, trigger: imported)
+                .alert("Couldn't Import", isPresented: $importFailed) {
+                    Button("OK", role: .cancel) {}
+                } message: {
+                    Text("The clipboard doesn't contain exported settings JSON.")
                 }
 
 				Section {
