@@ -516,6 +516,7 @@ struct MusicPlayerView: View {
                         .foregroundStyle(Color.white)
                 }
                 .buttonStyle(.plain)
+                .keyboardShortcut(.leftArrow, modifiers: [])
 
                 Button {
                     Task {
@@ -530,6 +531,7 @@ struct MusicPlayerView: View {
                         .contentTransition(.symbolEffect(.replace.wholeSymbol))
                 }
                 .buttonStyle(.plain)
+                .keyboardShortcut(.space, modifiers: [])
 
                 Button {
                     Task {
@@ -541,6 +543,7 @@ struct MusicPlayerView: View {
                         .foregroundStyle(Color.white)
                 }
                 .buttonStyle(.plain)
+                .keyboardShortcut(.rightArrow, modifiers: [])
                 .sensoryFeedback(.impact(weight: .light), trigger: isPlaying)
             }
 
