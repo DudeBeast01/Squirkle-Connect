@@ -4,6 +4,8 @@ import SwiftUI
 struct HomeView: View {
     /// Opens the app settings sheet, owned by `ContentView`
     var onSettings: () -> Void = {}
+    /// Bumped by `squirkle://player` to present the full player
+    var openPlayerToken: Int = 0
 
     @ObservedObject private var deviceManager: DeviceManager = .shared
 
@@ -70,6 +72,10 @@ struct HomeView: View {
         .fullScreenCover(item: $viewingDevice) { device in
             MusicPlayerView(device: device)
                 .tint(Color.cider)
+        }
+        // A deep link can ask for the full player
+        .onChange(of: openPlayerToken) { _, _ in
+            if let homeDevice { viewingDevice = homeDevice }
         }
         // The loop stops when Home is no longer visible. Checks already running are
         // left to finish, as a cancelled request would show the device as offline.
