@@ -18,6 +18,8 @@ struct HomeView: View {
     }
 
     @State private var viewingDevice: Device? = nil
+    /// A shortcut asked for the player to open on the lyrics
+    @State private var showLyricsOnOpen: Bool = false
     /// Bumped by pull to refresh so the music rows reload too
     @State private var feedReloadToken: Int = 0
     @State private var selectedTab: HomeTab = .home
@@ -69,8 +71,8 @@ struct HomeView: View {
                 emptyDevicesStack
             }
         }
-        .fullScreenCover(item: $viewingDevice) { device in
-            MusicPlayerView(device: device)
+        .fullScreenCover(item: $viewingDevice, onDismiss: { showLyricsOnOpen = false }) { device in
+            MusicPlayerView(device: device, showLyricsOnOpen: showLyricsOnOpen)
                 .tint(Color.cider)
         }
         // The loop stops when Home is no longer visible. Checks already running are
@@ -134,6 +136,12 @@ struct HomeView: View {
             UserDefaults.standard.set(device.id.uuidString, forKey: SystemNowPlaying.deviceKey)
             miniPlayer.start(device)
             while !Task.isCancelled {
+                // A shortcut asked for the lyrics: open the player on them
+                if viewingDevice == nil, UserDefaults.main.bool(forKey: "showLyricsOnOpen") {
+                    UserDefaults.main.removeObject(forKey: "showLyricsOnOpen")
+                    showLyricsOnOpen = true
+                    viewingDevice = device
+                }
                 // The full player does its own updating while it is open, the
                 // shared socket pushes changes the rest of the time, and nobody
                 // sees the bar in the background. Only poll as a fallback while

@@ -17,6 +17,8 @@ struct MusicPlayerView: View {
     @Environment(\.scenePhase) private var scenePhase: ScenePhase
 
     let device: Device
+    /// Set when a shortcut or deep link asked for the lyrics on open
+    var showLyricsOnOpen: Bool = false
 
     @StateObject private var userDevice: UserDevice = .shared
 
@@ -117,8 +119,9 @@ struct MusicPlayerView: View {
 
     private static let horizontalPadding: CGFloat = 20.0
 
-    init(device: Device) {
+    init(device: Device, showLyricsOnOpen: Bool = false) {
         self.device = device
+        self.showLyricsOnOpen = showLyricsOnOpen
         _liveActivity = State(wrappedValue: LiveActivityManager.shared)
         self.liveActivity.device = device
     }
@@ -164,6 +167,9 @@ struct MusicPlayerView: View {
             await MainActor.run {
                 withAnimation {
                     isLoading = false
+                }
+                if showLyricsOnOpen {
+                    showingLyrics = true
                 }
             }
         }

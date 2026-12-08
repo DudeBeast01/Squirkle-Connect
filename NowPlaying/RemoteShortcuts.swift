@@ -329,8 +329,7 @@ struct FavoriteSongIntent: AppIntent {
 }
 
 /// Only in the Shortcuts app, as a spoken phrase can't hold a number
-struct SetVolumeIntent: AppIntent {
-    static var title: LocalizedStringResource = "Set Cider Volume"
+struct SetVolumeIntent: AppIntent {    static var title: LocalizedStringResource = "Set Cider Volume"
     static var description: IntentDescription = IntentDescription(stringLiteral: "Sets how loud Cider is, from 0 to 100")
 
     @Parameter(title: "Volume", default: 50)
@@ -345,6 +344,17 @@ struct SetVolumeIntent: AppIntent {
     func perform() async throws -> some IntentResult {
         let device = try await SiriRemote.device()
         try await SiriRemote.setVolume(Double(min(max(percent, 0), 100)) / 100, on: device)
+        return .result()
+    }
+}
+
+/// Brings the app forward with the player's lyrics open
+struct OpenLyricsIntent: AppIntent {
+    static var title: LocalizedStringResource = "Open Lyrics in Squirkle Connect"
+    static var openAppWhenRun: Bool = true
+
+    func perform() async throws -> some IntentResult {
+        UserDefaults.main.set(true, forKey: "showLyricsOnOpen")
         return .result()
     }
 }
