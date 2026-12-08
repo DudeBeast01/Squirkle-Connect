@@ -318,6 +318,9 @@ struct MiniPlayerView: View {
                         }
                     }
                     .lineLimit(1)
+                    // Long names shrink a little instead of ending in "…"
+                    .minimumScaleFactor(0.7)
+                    .allowsTightening(true)
 
                     Spacer(minLength: 0)
                 }
