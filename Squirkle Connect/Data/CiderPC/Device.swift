@@ -181,6 +181,7 @@ extension Device {
         request.httpMethod = method
         request.timeoutInterval = 8
         request.addValue(self.token, forHTTPHeaderField: "apptoken")
+        Network.applyHostOverride(&request)
 
         if let body = body {
             request.httpBody = try? JSONSerialization.data(withJSONObject: body)

@@ -8,6 +8,7 @@ struct DiagnosticsView: View {
     @State private var selectedID: UUID?
     @State private var probes: [Probe] = []
     @State private var isRunning: Bool = false
+    @AppStorage(Network.hostOverrideKey) private var hostOverride: Bool = false
 
     struct Probe: Identifiable {
         let id = UUID()
@@ -43,6 +44,15 @@ struct DiagnosticsView: View {
                     row("API the app uses", device.useV2 ? "v2" : "v1")
                     row("Token", masked(device.token))
                     row("Marked online", device.isActive ? "Yes" : "No")
+                    row("Sends as 127.0.0.1", hostOverride ? "Yes" : "No")
+                }
+
+                Section {
+                    Toggle("Send as 127.0.0.1", isOn: $hostOverride)
+                } header: {
+                    Text("Host Name")
+                } footer: {
+                    Text("Addresses every request to 127.0.0.1:10767 instead of the PC's network address, for a PC that only accepts that name. It doesn't change where requests come from, and it doesn't help if nothing is listening on the network address. Live playback updates may not use it.")
                 }
 
                 Section {
@@ -152,6 +162,7 @@ struct DiagnosticsView: View {
             var request = URLRequest(url: url)
             request.timeoutInterval = 5
             if target.2 { request.addValue(device.token, forHTTPHeaderField: "apptoken") }
+            Network.applyHostOverride(&request)
 
             let started = Date()
             var result = probes[index]

@@ -1551,6 +1551,7 @@ struct MusicPlayerView: View {
         var request = URLRequest(url: url)
         request.httpMethod = method
         request.addValue(device.token, forHTTPHeaderField: "apptoken")
+        Network.applyHostOverride(&request)
 
         if let body = body {
             request.httpBody = try? JSONSerialization.data(withJSONObject: body)

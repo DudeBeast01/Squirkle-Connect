@@ -64,6 +64,7 @@ class DeviceManager: ObservableObject {
 
         var request = URLRequest(url: url)
         request.addValue(device.token, forHTTPHeaderField: "apptoken")
+        Network.applyHostOverride(&request)
         request.timeoutInterval = 8
 
         let started = Date()
