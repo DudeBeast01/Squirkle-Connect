@@ -188,12 +188,22 @@ extension Device {
             debugLog("Request body: \(body)")
         }
 
-        let (data, response) = try await Network.apiSession.data(for: request)
+        let started = Date()
+        let data: Data
+        let response: URLResponse
+        do {
+            (data, response) = try await Network.apiSession.data(for: request)
+        } catch {
+            RequestLog.record(method: method, url: url.absoluteString, status: nil, started: started, detail: RequestLog.describe(error))
+            throw error
+        }
 		debugLog("Response raw: \(String(data: data, encoding: .utf8) ?? "[No data]")")
 
         guard let httpResponse = response as? HTTPURLResponse else {
+            RequestLog.record(method: method, url: url.absoluteString, status: nil, started: started, detail: "Not an HTTP reply")
             throw NetworkError.invalidResponse
         }
+        RequestLog.record(method: method, url: url.absoluteString, status: httpResponse.statusCode, started: started, detail: RequestLog.snippet(data))
 
         debugLog("Response status code: \(httpResponse.statusCode)")
 

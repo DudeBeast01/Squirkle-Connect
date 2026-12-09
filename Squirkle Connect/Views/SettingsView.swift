@@ -67,6 +67,12 @@ struct SettingsView: View {
 
                     Toggle("Require Face ID", isOn: $requireBiometricLock)
 
+                    NavigationLink {
+                        DiagnosticsView()
+                    } label: {
+                        Label("Connection Diagnostics", systemImage: "stethoscope")
+                    }
+
                     Toggle(isOn: $alertLiveActivity) {
                         HStack(spacing: 8.0) {
                             unstablePill
