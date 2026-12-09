@@ -755,7 +755,7 @@ struct MusicPlayerView: View {
         stopListening()
 
         debugLog("Attempting to connect to socket")
-		let socketURL = device.connectionMethod == .tunnel ? "https://\(device.host)" : "http://\(device.host):10767"
+		let socketURL = device.connectionMethod == .tunnel ? "https://\(device.host)" : "http://\(device.host):\(Network.port)"
         manager = SocketManager(socketURL: URL(string: socketURL)!, config: [.log(false), .compress])
         socket = manager?.defaultSocket
 
@@ -1541,7 +1541,7 @@ struct MusicPlayerView: View {
 		let clientVersion: String = self.device.useV2 ? "v2" : "v1"
 		let v: String = version ?? clientVersion
 
-		let baseURL = device.connectionMethod == .tunnel ? "https://\(device.host)" : "http://\(device.host):10767"
+		let baseURL = device.connectionMethod == .tunnel ? "https://\(device.host)" : "http://\(device.host):\(Network.port)"
         guard let url = URL(string: "\(baseURL)/api/\(v)/\(endpoint)") else {
             throw NetworkError.invalidURL
         }

@@ -125,7 +125,7 @@ class Device: Identifiable, Codable, ObservableObject, Hashable {
 			case .tunnel:
 				return "https://\(host)"
 			default: // "lan" or any other value
-				return "http://\(host):10767"
+				return "http://\(host):\(Network.port)"
         }
     }
 }
@@ -168,7 +168,7 @@ extension Device {
 		let clientVersion: String = self.useV2 ? "v2" : "v1"
 		let v: String = version ?? clientVersion
 
-		let baseURL = self.connectionMethod == .tunnel ? "https://\(self.host)" : "http://\(self.host):10767"
+		let baseURL = self.connectionMethod == .tunnel ? "https://\(self.host)" : "http://\(self.host):\(Network.port)"
         guard var url = URL(string: "\(baseURL)/api/\(v)/\(endpoint)") else {
             throw NetworkError.invalidURL
         }

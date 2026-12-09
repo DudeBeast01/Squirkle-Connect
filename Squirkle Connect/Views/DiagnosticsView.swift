@@ -9,6 +9,7 @@ struct DiagnosticsView: View {
     @State private var probes: [Probe] = []
     @State private var isRunning: Bool = false
     @AppStorage(Network.hostOverrideKey) private var hostOverride: Bool = false
+    @AppStorage(Network.portOverrideKey) private var port: Int = 10767
 
     struct Probe: Identifiable {
         let id = UUID()
@@ -39,12 +40,30 @@ struct DiagnosticsView: View {
                 Section("Saved Details") {
                     row("Name", device.friendlyName)
                     row("Address", device.fullAddress)
+                    row("Port in use", String(Network.port))
                     row("Connection", String(describing: device.connectionMethod))
                     row("Cider version saved", device.version)
                     row("API the app uses", device.useV2 ? "v2" : "v1")
                     row("Token", masked(device.token))
                     row("Marked online", device.isActive ? "Yes" : "No")
                     row("Sends as 127.0.0.1", hostOverride ? "Yes" : "No")
+                }
+
+                Section {
+                    HStack {
+                        Text("Port")
+                        Spacer()
+                        TextField("10767", value: $port, format: .number.grouping(.never))
+                            .keyboardType(.numberPad)
+                            .multilineTextAlignment(.trailing)
+                            .frame(maxWidth: 100)
+                    }
+                    Button("Use Cider's Port (10767)") { port = 10767 }
+                        .disabled(port == 10767)
+                } header: {
+                    Text("Port")
+                } footer: {
+                    Text("Cider uses 10767. Change this only if you forward another port on the PC to it, for example 10768. Widgets and Siri still use 10767.")
                 }
 
                 Section {
