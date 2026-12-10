@@ -55,7 +55,7 @@ final class PlaybackSocket: ObservableObject {
         track = nil
         isPlaying = false
 
-        let base = device.connectionMethod == .tunnel ? "https://\(device.host)" : "http://\(device.host):10767"
+        let base = device.connectionMethod == .tunnel ? "https://\(device.host)" : "http://\(device.host):\(Network.port)"
         guard let url = URL(string: base) else { return }
 
         // No `.compress`: on a LAN the deflate step only adds latency.

@@ -125,7 +125,7 @@ class Device: Identifiable, Codable, ObservableObject, Hashable {
 			case .tunnel:
 				return "https://\(host)"
 			default: // "lan" or any other value
-				return "http://\(host):10767"
+				return "http://\(host):\(Network.port)"
         }
     }
 }
@@ -168,7 +168,7 @@ extension Device {
 		let clientVersion: String = self.useV2 ? "v2" : "v1"
 		let v: String = version ?? clientVersion
 
-		let baseURL = self.connectionMethod == .tunnel ? "https://\(self.host)" : "http://\(self.host):10767"
+		let baseURL = self.connectionMethod == .tunnel ? "https://\(self.host)" : "http://\(self.host):\(Network.port)"
         guard var url = URL(string: "\(baseURL)/api/\(v)/\(endpoint)") else {
             throw NetworkError.invalidURL
         }
@@ -181,6 +181,7 @@ extension Device {
         request.httpMethod = method
         request.timeoutInterval = 8
         request.addValue(self.token, forHTTPHeaderField: "apptoken")
+        Network.applyHostOverride(&request)
 
         if let body = body {
             request.httpBody = try? JSONSerialization.data(withJSONObject: body)
@@ -188,12 +189,22 @@ extension Device {
             debugLog("Request body: \(body)")
         }
 
-        let (data, response) = try await Network.apiSession.data(for: request)
+        let started = Date()
+        let data: Data
+        let response: URLResponse
+        do {
+            (data, response) = try await Network.apiSession.data(for: request)
+        } catch {
+            RequestLog.record(method: method, url: url.absoluteString, status: nil, started: started, detail: RequestLog.describe(error))
+            throw error
+        }
 		debugLog("Response raw: \(String(data: data, encoding: .utf8) ?? "[No data]")")
 
         guard let httpResponse = response as? HTTPURLResponse else {
+            RequestLog.record(method: method, url: url.absoluteString, status: nil, started: started, detail: "Not an HTTP reply")
             throw NetworkError.invalidResponse
         }
+        RequestLog.record(method: method, url: url.absoluteString, status: httpResponse.statusCode, started: started, detail: RequestLog.snippet(data))
 
         debugLog("Response status code: \(httpResponse.statusCode)")
 

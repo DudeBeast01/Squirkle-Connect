@@ -64,10 +64,20 @@ class DeviceManager: ObservableObject {
 
         var request = URLRequest(url: url)
         request.addValue(device.token, forHTTPHeaderField: "apptoken")
+        Network.applyHostOverride(&request)
         request.timeoutInterval = 8
 
-        if let activity = try? await Network.apiSession.data(for: request),
+        let started = Date()
+        var activity: (Data, URLResponse)?
+        do {
+            activity = try await Network.apiSession.data(for: request)
+        } catch {
+            RequestLog.record(method: "GET", url: url.absoluteString, status: nil, started: started, detail: "Activity check: \(RequestLog.describe(error))")
+        }
+
+        if let activity,
            let httpurl: HTTPURLResponse = activity.1 as? HTTPURLResponse {
+            RequestLog.record(method: "GET", url: url.absoluteString, status: httpurl.statusCode, started: started, detail: "Activity check: \(RequestLog.snippet(activity.0))")
             await MainActor.run {
                 let online = httpurl.statusCode == 200
                 if device.isActive != online { device.isActive = online }
