@@ -10,6 +10,8 @@ struct DiagnosticsView: View {
     @State private var isRunning: Bool = false
     @AppStorage(Network.hostOverrideKey) private var hostOverride: Bool = false
     @AppStorage(Network.portOverrideKey) private var port: Int = 10767
+    @State private var portText: String = ""
+    @FocusState private var portFocused: Bool
 
     struct Probe: Identifiable {
         let id = UUID()
@@ -53,13 +55,25 @@ struct DiagnosticsView: View {
                     HStack {
                         Text("Port")
                         Spacer()
-                        TextField("10767", value: $port, format: .number.grouping(.never))
+                        // Saves on every keystroke. The number pad has no Return key,
+                        // so a field that only saves on Return would never keep the value.
+                        TextField("10767", text: $portText)
                             .keyboardType(.numberPad)
                             .multilineTextAlignment(.trailing)
                             .frame(maxWidth: 100)
+                            .focused($portFocused)
+                            .onChange(of: portText) { _, new in
+                                let digits = new.filter(\.isNumber)
+                                if digits != new { portText = digits; return }
+                                if let value = Int(digits), (1...65535).contains(value) { port = value }
+                            }
                     }
-                    Button("Use Cider's Port (10767)") { port = 10767 }
+                    Button("Use Cider's Port (10767)") { setPort(10767) }
                         .disabled(port == 10767)
+                    Button("Use 10768") { setPort(10768) }
+                        .disabled(port == 10768)
+                    Button("Use 10770") { setPort(10770) }
+                        .disabled(port == 10770)
                 } header: {
                     Text("Port")
                 } footer: {
@@ -139,7 +153,12 @@ struct DiagnosticsView: View {
         }
         .navigationTitle("Connection Diagnostics")
         .navigationBarTitleDisplayMode(.inline)
+        .onAppear { portText = String(port) }
         .toolbar {
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                Button("Done") { portFocused = false }
+            }
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
                     Button { UIPasteboard.general.string = report() } label: {
@@ -153,6 +172,12 @@ struct DiagnosticsView: View {
                 }
             }
         }
+    }
+
+    private func setPort(_ value: Int) {
+        port = value
+        portText = String(value)
+        portFocused = false
     }
 
     // MARK: Checks
