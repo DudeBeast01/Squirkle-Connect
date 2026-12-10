@@ -1300,9 +1300,7 @@ struct MusicPlayerView: View {
             }
             guard !Task.isCancelled else { return }
 
-            if isPlaying {
-                await togglePlayPause()
-            }
+            await fadeOutAndPause()
 
             sleepTimerEnd = nil
             sleepTimer = nil
@@ -1323,12 +1321,32 @@ struct MusicPlayerView: View {
             try? await Task.sleep(for: .seconds(Double(minutes * 60)))
             guard !Task.isCancelled else { return }
 
-            if isPlaying {
-                await togglePlayPause()
-            }
+            await fadeOutAndPause()
 
             sleepTimerEnd = nil
             sleepTimer = nil
+        }
+    }
+
+    /// Lowers the volume over a few seconds, then pauses, so the music never
+    /// stops abruptly. The volume is put back afterwards for the next session.
+    @MainActor
+    private func fadeOutAndPause() async {
+        let start = volume
+
+        if isPlaying, start > 0 {
+            let steps = 10
+            for step in 1...steps {
+                if Task.isCancelled { break }
+                await adjustVolume(to: start * (1 - Double(step) / Double(steps)))
+                try? await Task.sleep(for: .milliseconds(300))
+            }
+            if !Task.isCancelled, isPlaying {
+                await togglePlayPause()
+            }
+            await adjustVolume(to: start)
+        } else if isPlaying {
+            await togglePlayPause()
         }
     }
 
