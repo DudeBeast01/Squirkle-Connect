@@ -21,6 +21,8 @@ struct BrowserTabView: View {
     @State private var canLoadMore: Bool = true
     /// Coming back from an album keeps the list and its scroll position, instead of loading it again
     @State private var hasLoaded: Bool = false
+    /// True while Play or Shuffle is queueing songs, so a second tap can't start another run
+    @State private var isStarting: Bool = false
 
     private let columns = UserDevice.shared.isPad ? [
         GridItem(.flexible()),
@@ -104,25 +106,58 @@ struct BrowserTabView: View {
     }
 
     private var songs: some View {
-        LazyVStack(spacing: 0) {
-            ForEach(self.elms) { elm in
-                if case .song(let track) = elm {
-                    Button {
-                        Task { await self.playHref(href: track.href) }
-                    } label: {
-                        LibraryTrackRow(track, number: track.trackNumber, showCover: true)
-                            .padding(.vertical, 5.0)
-                    }
-                    .buttonStyle(.plain)
-                    .onAppear {
-                        loadMoreIfNeeded(elm)
-                    }
+        VStack(spacing: 0) {
+            playShuffleBar
 
-                    Divider()
+            LazyVStack(spacing: 0) {
+                Divider()
+
+                ForEach(self.elms) { elm in
+                    if case .song(let track) = elm {
+                        Button {
+                            Task { await self.playHref(href: track.href) }
+                        } label: {
+                            LibraryTrackRow(track, number: track.trackNumber, showCover: true)
+                                .padding(.vertical, 5.0)
+                        }
+                        .buttonStyle(.plain)
+                        .onAppear {
+                            loadMoreIfNeeded(elm)
+                        }
+
+                        Divider()
+                    }
                 }
             }
         }
         .padding(.horizontal)
+    }
+
+    /// Play and Shuffle at the top of the Songs list, like Apple Music
+    private var playShuffleBar: some View {
+        HStack(spacing: 12.0) {
+            Button {
+                Task { await self.startLibrary(shuffled: false) }
+            } label: {
+                Label("Play", systemImage: "play.fill")
+                    .frame(maxWidth: .infinity)
+            }
+
+            Button {
+                Task { await self.startLibrary(shuffled: true) }
+            } label: {
+                Label("Shuffle", systemImage: "shuffle")
+                    .frame(maxWidth: .infinity)
+            }
+        }
+        .font(.headline)
+        .buttonStyle(.bordered)
+        .buttonBorderShape(.roundedRectangle(radius: 12.0))
+        .controlSize(.large)
+        .disabled(self.isStarting || self.elms.isEmpty)
+        .sensoryFeedback(.impact, trigger: self.isStarting)
+        .padding(.top, 8.0)
+        .padding(.bottom, 12.0)
     }
 
     private var artists: some View {
@@ -236,6 +271,125 @@ extension BrowserTabView {
             _ = try await device.sendRequest(endpoint: path, method: "POST", body: ["href": href])
         } catch {
             debugLog("Error playing track: \(error)")
+        }
+    }
+
+    /// How many songs Play and Shuffle line up. Each one is its own request to Cider,
+    /// so a whole library is never queued at once.
+    private static let queueSize: Int = 40
+
+    /// Plays the library from the top, or a random pick of it.
+    ///
+    /// The first song starts straight away and the rest are added behind it in the
+    /// background, so music begins without waiting for the whole queue.
+    @MainActor
+    func startLibrary(shuffled: Bool) async {
+        guard !self.isStarting else { return }
+        self.isStarting = true
+        defer { self.isStarting = false }
+
+        var tracks: [LibraryTrack]
+        if shuffled {
+            tracks = await self.randomTracks(count: Self.queueSize)
+        } else {
+            tracks = self.loadedTracks
+            // Not enough on screen yet: take one more page so Play has a queue to line up
+            if tracks.count < Self.queueSize, self.canLoadMore {
+                await self.loadMore()
+                tracks = self.loadedTracks
+            }
+        }
+
+        // Songs without a catalog entry can't be played or queued by Cider
+        tracks = Array(tracks.filter { $0.catalogId != "[UNKNOWN]" }.prefix(Self.queueSize))
+        guard let first = tracks.first else {
+            debugLog("Play/Shuffle: no songs to play")
+            return
+        }
+
+        // Play goes in order and Shuffle gets Cider's shuffle turned on, like Apple Music
+        await self.setShuffle(shuffled)
+        await self.playHref(href: first.href)
+
+        for track in tracks.dropFirst() {
+            guard !Task.isCancelled else { return }
+            await self.queueLater(track)
+        }
+    }
+
+    /// The songs the list has loaded so far, in order
+    private var loadedTracks: [LibraryTrack] {
+        self.elms.compactMap { elm in
+            if case .song(let track) = elm { return track }
+            return nil
+        }
+    }
+
+    /// A random pick from the whole library. Cider doesn't always say how big it is, so this
+    /// guesses a position and narrows the range each time the guess lands past the last song.
+    private func randomTracks(count: Int) async -> [LibraryTrack] {
+        var picked: [LibraryTrack] = []
+        var known = Set<String>()
+        var upper = 5_000
+        var attempts = 0
+
+        while picked.count < count, attempts < 25 {
+            attempts += 1
+            let offset = upper > 1 ? Int.random(in: 0..<upper) : 0
+
+            let page = (try? await self.getSongs(limit: 25, offset: offset)) ?? []
+            if page.isEmpty {
+                // Past the end: look earlier, and stop once the start itself is empty
+                if offset == 0 { break }
+                upper = offset
+                continue
+            }
+
+            for track in page.shuffled().prefix(8) where known.insert(track.id).inserted {
+                picked.append(track)
+            }
+        }
+
+        return picked.shuffled()
+    }
+
+    /// Adds a song to the end of Cider's queue. The catalog id is tried first; a song that
+    /// only exists in the library is added by its library id.
+    private func queueLater(_ track: LibraryTrack) async {
+        let path: String = device.useV2 ? "queue/add-later" : "playback/play-later"
+
+        if !track.catalogId.hasPrefix("[") {
+            do {
+                _ = try await device.sendRequest(endpoint: path, method: "POST", body: ["id": track.catalogId, "type": "song"])
+                return
+            } catch {
+                debugLog("Queueing \(track.name) by catalog id failed: \(error)")
+            }
+        }
+
+        do {
+            _ = try await device.sendRequest(endpoint: path, method: "POST", body: ["id": track.id, "type": "library-songs"])
+        } catch {
+            debugLog("Queueing \(track.name) failed: \(error)")
+        }
+    }
+
+    /// Turns Cider's shuffle on or off. Nothing is sent when it is already right.
+    private func setShuffle(_ on: Bool) async {
+        do {
+            let path: String = device.useV2 ? "playback/shuffle" : "playback/shuffle-mode"
+            let reply = try await device.sendRequest(endpoint: path)
+            let info = reply as? [String: Any]
+
+            let current: Bool = device.useV2
+                ? (info?["enabled"] as? Bool ?? false)
+                : ((info?["value"] as? Int ?? 0) == 1)
+            guard current != on else { return }
+
+            let toggle: String = device.useV2 ? "playback/shuffle/toggle" : "playback/toggle-shuffle"
+            _ = try await device.sendRequest(endpoint: toggle, method: "POST")
+        } catch {
+            debugLog("Error setting shuffle: \(error)")
         }
     }
 
