@@ -116,10 +116,14 @@ struct HomeView: View {
                 }
             }
 
-            Tab("Search", systemImage: "magnifyingglass", value: HomeTab.search) {
+            // The search role makes the system keep Search as its own button beside the
+            // tab bar, so it stays in reach when the bar and mini player shrink on scroll
+            Tab(value: HomeTab.search, role: .search) {
                 tabStack(device, title: "Search") {
                     SongSearchView(device: device)
                 }
+            } label: {
+                Label("Search", systemImage: "magnifyingglass")
             }
         }
         .tabBarMinimizeBehavior(.onScrollDown)

@@ -24,26 +24,6 @@ struct SongSearchView: View {
     var body: some View {
         List {
             Section {
-                HStack(spacing: 8) {
-                    Image(systemName: "magnifyingglass")
-                        .foregroundStyle(.secondary)
-
-                    TextField("Search Apple Music", text: $query)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .submitLabel(.search)
-
-                    if !query.isEmpty {
-                        Button {
-                            query = ""
-                        } label: {
-                            Image(systemName: "xmark.circle.fill")
-                                .foregroundStyle(.secondary)
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-
                 Picker("Type", selection: $kind) {
                     ForEach(SearchKind.allCases) { kind in
                         Text(kind.title).tag(kind)
@@ -98,6 +78,10 @@ struct SongSearchView: View {
             }
         }
         .listStyle(.insetGrouped)
+        // The system search field: with the Search tab it sits in the tab bar like Apple Music
+        .searchable(text: $query, prompt: "Search Apple Music")
+        .textInputAutocapitalization(.never)
+        .autocorrectionDisabled()
         .task(id: searchKey) {
             await search()
         }
