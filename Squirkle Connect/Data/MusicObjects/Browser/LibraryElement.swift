@@ -37,4 +37,20 @@ enum LibraryElement: Identifiable, Hashable {
                 return "artist-\(a.id)"
         }
     }
+
+    /// Name used when the library is sorted alphabetically
+    var sortTitle: String {
+        switch self {
+            case .tab(let t):
+                return t.localized
+            case .album(let a):
+                return a.title
+            case .playlist(let p):
+                return p.name
+            case .song(let s):
+                return s.name
+            case .artist(let a):
+                return a.name
+        }
+    }
 }
