@@ -144,6 +144,7 @@ extension AuthRequest.Result {
 
 		var request = URLRequest(url: url)
 		request.addValue(self.token, forHTTPHeaderField: "apptoken")
+		Network.applyHostOverride(&request)
 
 		let response: (Data, URLResponse) = try await URLSession.shared.data(for: request)
 		if let http: HTTPURLResponse = response.1 as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
