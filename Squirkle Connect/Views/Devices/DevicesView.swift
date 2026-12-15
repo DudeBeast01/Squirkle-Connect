@@ -2,6 +2,7 @@
 
 import SwiftUI
 import WidgetKit
+import UIKit
 
 struct DevicesView: View {
     @Environment(\.dismiss) private var dismiss: DismissAction
@@ -60,6 +61,13 @@ struct DevicesView: View {
                     }
                     .tint(Color.primary)
                     .accessibilityAddTraits(device.id == selectedID ? .isSelected : [])
+                    .contextMenu {
+                        Button {
+                            UIPasteboard.general.string = device.host
+                        } label: {
+                            Label("Copy Address", systemImage: "doc.on.doc")
+                        }
+                    }
                     .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                         Button(role: .destructive) {
                             DeviceManager.shared.remove(device)
