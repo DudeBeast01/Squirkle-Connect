@@ -18,6 +18,7 @@ struct SettingsView: View {
     // devices
     @AppStorage("deviceDetails") private var deviceDetails: Bool = false
     @AppStorage("refreshInterval") private var refreshInterval: Double = 10.0
+    @AppStorage("lyricsFontScale") private var lyricsFontScale: Double = 1.0
 
 	// other
 	@State private var onboardingScreen: Bool = false
@@ -92,6 +93,22 @@ struct SettingsView: View {
 
                         Slider(value: $refreshInterval, in: 5...60, step: 5) {
                             Text("Refresh Interval: \(Int(refreshInterval)) seconds")
+                        }
+                    }
+                }
+
+                Section(header: Text("Lyrics")) {
+                    VStack(alignment: .leading) {
+                        HStack {
+                            Text("Text Size")
+                            Spacer()
+                            Text("\(Int(lyricsFontScale * 100))%")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+
+                        Slider(value: $lyricsFontScale, in: 0.8...1.4, step: 0.1) {
+                            Text("Lyrics text size")
                         }
                     }
                 }
